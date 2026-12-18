@@ -6,9 +6,11 @@ Portage du client [Scrobr de driftywinds](https://github.com/driftywinds/scrobr)
 
 Télécharger `Scrobr.ipa` dans les [Releases du fork](https://github.com/Aerya/scrobr/releases) et l'importer dans AltStore Classic, SideStore ou Sideloadly. L'IPA ARM64 est fourni sans signature Apple : l'outil d'installation le signe avec votre identifiant Apple. Aucun abonnement Apple Developer payant n'est nécessaire. Les limites de signature gratuite et le renouvellement sont gérés par cet outil. iOS 15 minimum ; un serveur Scrob reste nécessaire.
 
-Source de mises à jour, publiée uniquement après la première compilation validée :
+Source des mises à jour AltStore et SideStore :
 
-`https://raw.githubusercontent.com/Aerya/scrobr/altstore/altstore.json`
+`https://raw.githubusercontent.com/Aerya/scrobr/main/altstore.json`
+
+Si votre abonnement utilise encore `/altstore/altstore.json`, passez à cette nouvelle adresse. Vérifiez que la dernière version apparaît dans votre client. L’ancienne adresse reste accessible grâce au tag de compatibilité `altstore`. Chaque publication iOS met à jour ce tag et le fichier de `main` ensemble. Les tags de version restent inchangés.
 
 Conserver l'extension de widget pendant l'installation. Elle utilise un App Group partagé dont le nom peut être réécrit par le logiciel de signature ; le portage résout le groupe déclaré par AltStore/SideStore ou par le profil de provisioning. Un message explicite est affiché si le groupe est inaccessible. L'extension consomme un App ID supplémentaire avec un compte gratuit. Le calendrier du widget se met à jour à l'ouverture de l'application et lors des actualisations autorisées par iOS, même sans activer les notifications.
 

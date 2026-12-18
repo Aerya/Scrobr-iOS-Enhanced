@@ -113,7 +113,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git show origin/altstore:altstore.json > /tmp/previous.json 2>/dev/null || echo '{}' > /tmp/previous.json
+          git merge-base --is-ancestor HEAD origin/main
+          git show origin/main:altstore.json > /tmp/previous.json
           python3 scripts/altstore_source.py dist/Scrobr.ipa --repo "$REPOSITORY" --tag "$RELEASE_TAG" --previous /tmp/previous.json --output dist/altstore.json
           git archive --format=tar.gz -o dist/Scrobr-source.tar.gz HEAD
           cat > /tmp/release-notes.md <<'NOTES'
@@ -129,17 +130,6 @@ jobs:
             gh release create "$RELEASE_TAG" --repo "$REPOSITORY" --verify-tag --title "Scrobr iOS $RELEASE_TAG" --notes-file /tmp/release-notes.md
           fi
           gh release upload "$RELEASE_TAG" dist/Scrobr.ipa dist/Scrobr.ipa.sha256 dist/Scrobr-source.tar.gz dist/altstore.json --repo "$REPOSITORY" --clobber
-          cp dist/altstore.json /tmp/altstore.json
-          if git show-ref --verify --quiet refs/remotes/origin/altstore; then
-            git switch -C altstore origin/altstore
-          else
-            git switch --orphan altstore
-          fi
-          cp /tmp/altstore.json altstore.json
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add altstore.json
-          if ! git diff --cached --quiet; then
-            git commit -m 'release: actualiser la source AltStore et SideStore'
-            git push origin altstore
-          fi
+          bash scripts/publish_altstore.sh dist/altstore.json

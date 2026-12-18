@@ -8,6 +8,8 @@ I would like to thank **[driftywinds](https://github.com/driftywinds)** for thei
 
 The IPA available in **[Releases](https://github.com/Aerya/scrobr/releases)** must be **sideloaded on iOS** using, for example, SideStore, AltStore Classic or Sideloadly. Keep the widget extension and App Groups when installing.
 
+[AltStore and SideStore update feed](https://raw.githubusercontent.com/Aerya/scrobr/main/altstore.json)
+
 **The interface is available in English and French.** Choose the language in the app settings, or follow the system language.
 
 **Movie and TV show requests through Seerr or SeerrCatalog, with a compatible Scrob server.** The "Request" button uses the destination enabled on your server. [Scrob Arvio](https://github.com/Aerya/scrob-arvio) provides both connectors; their availability in this fork does not mean they are already included in official Scrob.
