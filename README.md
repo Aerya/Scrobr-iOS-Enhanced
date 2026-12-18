@@ -12,6 +12,10 @@ L’IPA disponible dans les **[Releases](https://github.com/Aerya/scrobr/release
 
 **Demandes de films et de séries via Seerr ou SeerrCatalog, avec un serveur Scrob compatible.** Le bouton "Demander" utilise la destination activée sur votre serveur. [Scrob Arvio](https://github.com/Aerya/scrob-arvio) propose les deux connecteurs ; leur présence dans ce fork ne signifie pas qu'ils sont déjà disponibles dans Scrob officiel.
 
+## Scrobr 1.13.6
+
+Cette mise à jour intègre les correctifs des menus déroulants de `material_ui` 1.13.0 et actualise `cached_network_image` en version 4.1.1 pour la mise en cache des affiches et des arrière-plans.
+
 ## Nouveautés intégrées de Scrobr 1.13.5
 
 - Le calendrier s'ouvre sur aujourd'hui, conserve les jours passés en remontant et compte uniquement les éléments à venir. Un changement de période ou une actualisation ramène à aujourd'hui.
