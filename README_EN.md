@@ -12,6 +12,10 @@ The IPA available in **[Releases](https://github.com/Aerya/scrobr/releases)** mu
 
 **Movie and TV show requests through Seerr or SeerrCatalog, with a compatible Scrob server.** The "Request" button uses the destination enabled on your server. [Scrob Arvio](https://github.com/Aerya/scrob-arvio) provides both connectors; their availability in this fork does not mean they are already included in official Scrob.
 
+## Scrobr 1.13.6
+
+This update includes dropdown menu fixes from `material_ui` 1.13.0 and updates `cached_network_image` to 4.1.1 for poster and backdrop caching.
+
 ## Integrated Scrobr 1.13.5 updates
 
 - The calendar opens on today, keeps past days accessible by scrolling up and counts upcoming items only. Changing the interval or refreshing returns to today.
