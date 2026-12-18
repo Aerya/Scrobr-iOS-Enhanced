@@ -15,6 +15,16 @@
       "tintColor": "5C4EE7",
       "versions": [
         {
+          "version": "1.13.6",
+          "buildVersion": "40",
+          "date": "2026-12-18T06:29:06.242909+00:00",
+          "downloadURL": "https://github.com/Aerya/scrobr/releases/download/ios-v1.13.6/Scrobr.ipa",
+          "localizedDescription": "Scrobr iOS 1.13.6 - Correctifs des menus déroulants et mise à jour du cache des affiches et arrière-plans.",
+          "size": 11035707,
+          "minOSVersion": "15.0",
+          "sha256": "7941d544b970b05ce2e0c47b8b9dafb08c4308c90036f623287014a59196df7f"
+        },
+        {
           "version": "1.13.5",
           "buildVersion": "36",
           "date": "2026-12-10T07:47:48.943003+00:00",
