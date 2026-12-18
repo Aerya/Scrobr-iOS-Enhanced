@@ -41,7 +41,7 @@ def make_source(ipa, repo, tag, previous=None):
     icon = f"https://raw.githubusercontent.com/{repo}/main/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png"
     return {
         "name": "Scrobr iOS", "identifier": "net.aerya.scrobr.source",
-        "sourceURL": f"https://raw.githubusercontent.com/{repo}/altstore/altstore.json",
+        "sourceURL": f"https://raw.githubusercontent.com/{repo}/main/altstore.json",
         "subtitle": "Client Scrob par driftywinds, portage iOS par Aerya",
         "website": f"https://github.com/{repo}", "iconURL": icon,
         "apps": [{

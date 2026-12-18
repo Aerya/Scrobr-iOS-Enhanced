@@ -59,3 +59,5 @@ See `README.md` and `.skills/release-apk/SKILL.md`. CI decodes
 `ANDROID_KEYSTORE_BASE64` into `android/app/release.keystore`, writes the ignored
 `android/key.properties`, and falls back to debug signing when the secret is
 absent.
+
+The iOS release feed lives on `main`. A moving compatibility tag keeps the legacy AltStore URL available without a second branch.

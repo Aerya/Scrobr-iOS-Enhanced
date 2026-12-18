@@ -22,6 +22,7 @@ class SourceTests(unittest.TestCase):
 
     def test_metadata_matches_actual_ipa(self):
         source = make_source(self.ipa, "Aerya/scrobr", "ios-v1.12.23")
+        self.assertEqual(source["sourceURL"], "https://raw.githubusercontent.com/Aerya/scrobr/main/altstore.json")
         app = source["apps"][0]
         version = app["versions"][0]
         self.assertEqual(version["version"], self.info["CFBundleShortVersionString"])
