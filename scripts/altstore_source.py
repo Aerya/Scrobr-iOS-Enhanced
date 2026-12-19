@@ -40,7 +40,7 @@ def make_source(ipa, repo, tag, previous=None):
     versions.sort(key=lambda v: (tuple(map(int, v["version"].split("."))), int(v.get("buildVersion", 0))), reverse=True)
     icon = f"https://raw.githubusercontent.com/{repo}/main/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png"
     return {
-        "name": "Scrobr iOS", "identifier": "net.aerya.scrobr.source",
+        "name": "Scrobr iOS Enhanced", "identifier": "net.aerya.scrobr.source",
         "sourceURL": f"https://raw.githubusercontent.com/{repo}/main/altstore.json",
         "subtitle": "Client Scrob par driftywinds, portage iOS par Aerya",
         "website": f"https://github.com/{repo}", "iconURL": icon,

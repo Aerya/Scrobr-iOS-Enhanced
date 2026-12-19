@@ -1,14 +1,14 @@
-# Client Scrob pour iOS
+# Scrobr iOS Enhanced
 
 **Français** | [English](README_EN.md)
 
-Client pour **[Scrob](https://github.com/ellite/scrob)** sur **iPhone et iPad**, avec un **IPA iOS à télécharger dans les [Releases](https://github.com/Aerya/scrobr/releases)**.
+Client pour **[Scrob](https://github.com/ellite/scrob)** sur **iPhone et iPad**, avec un **IPA iOS à télécharger dans les [Releases](https://github.com/Aerya/Scrobr-iOS-Enhanced/releases)**.
 
 Je remercie **[driftywinds](https://github.com/driftywinds)** pour son travail sur **[Scrobr](https://github.com/driftywinds/scrobr)**, le projet original sur lequel repose ce portage iOS.
 
-L’IPA disponible dans les **[Releases](https://github.com/Aerya/scrobr/releases)** doit être **sideloadé sur iOS** avec par exemples SideStore, AltStore Classic ou Sideloadly. Conservez l’extension widget et les App Groups lors de l’installation.
+L’IPA disponible dans les **[Releases](https://github.com/Aerya/Scrobr-iOS-Enhanced/releases)** doit être **sideloadé sur iOS** avec par exemple SideStore, AltStore Classic ou Sideloadly. Conservez l’extension widget et les App Groups lors de l’installation.
 
-[Source des mises à jour AltStore et SideStore](https://raw.githubusercontent.com/Aerya/scrobr/main/altstore.json)
+[Source des mises à jour AltStore et SideStore](https://raw.githubusercontent.com/Aerya/Scrobr-iOS-Enhanced/main/altstore.json)
 
 **Interface disponible en français et en anglais.** Choisissez la langue dans les paramètres de l’application, ou utilisez la langue du système.
 

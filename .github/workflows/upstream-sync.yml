@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   propose:
-    if: github.repository == 'Aerya/scrobr'
+    if: github.repository == 'Aerya/Scrobr-iOS-Enhanced'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

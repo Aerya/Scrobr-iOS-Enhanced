@@ -4,11 +4,11 @@ Portage du client [Scrobr de driftywinds](https://github.com/driftywinds/scrobr)
 
 ## Installation
 
-Télécharger `Scrobr.ipa` dans les [Releases du fork](https://github.com/Aerya/scrobr/releases) et l'importer dans AltStore Classic, SideStore ou Sideloadly. L'IPA ARM64 est fourni sans signature Apple : l'outil d'installation le signe avec votre identifiant Apple. Aucun abonnement Apple Developer payant n'est nécessaire. Les limites de signature gratuite et le renouvellement sont gérés par cet outil. iOS 15 minimum ; un serveur Scrob reste nécessaire.
+Télécharger `Scrobr.ipa` dans les [Releases du fork](https://github.com/Aerya/Scrobr-iOS-Enhanced/releases) et l'importer dans AltStore Classic, SideStore ou Sideloadly. L'IPA ARM64 est fourni sans signature Apple : l'outil d'installation le signe avec votre identifiant Apple. Aucun abonnement Apple Developer payant n'est nécessaire. Les limites de signature gratuite et le renouvellement sont gérés par cet outil. iOS 15 minimum ; un serveur Scrob reste nécessaire.
 
 Source des mises à jour AltStore et SideStore :
 
-`https://raw.githubusercontent.com/Aerya/scrobr/main/altstore.json`
+`https://raw.githubusercontent.com/Aerya/Scrobr-iOS-Enhanced/main/altstore.json`
 
 Si votre abonnement utilise encore `/altstore/altstore.json`, passez à cette nouvelle adresse. Vérifiez que la dernière version apparaît dans votre client. L’ancienne adresse reste accessible grâce au tag de compatibilité `altstore`. Chaque publication iOS met à jour ce tag et le fichier de `main` ensemble. Les tags de version restent inchangés.
 

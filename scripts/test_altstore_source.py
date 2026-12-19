@@ -21,8 +21,8 @@ class SourceTests(unittest.TestCase):
             archive.writestr("Payload/Runner.app/Info.plist", plistlib.dumps(self.info))
 
     def test_metadata_matches_actual_ipa(self):
-        source = make_source(self.ipa, "Aerya/scrobr", "ios-v1.12.23")
-        self.assertEqual(source["sourceURL"], "https://raw.githubusercontent.com/Aerya/scrobr/main/altstore.json")
+        source = make_source(self.ipa, "Aerya/Scrobr-iOS-Enhanced", "ios-v1.12.23")
+        self.assertEqual(source["sourceURL"], "https://raw.githubusercontent.com/Aerya/Scrobr-iOS-Enhanced/main/altstore.json")
         app = source["apps"][0]
         version = app["versions"][0]
         self.assertEqual(version["version"], self.info["CFBundleShortVersionString"])
@@ -31,19 +31,19 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(app["appPermissions"]["privacy"], {"NSCameraUsageDescription": "Scan QR codes"})
 
     def test_republish_replaces_entry_and_keeps_newest_first(self):
-        source = make_source(self.ipa, "Aerya/scrobr", "ios-v1.12.23")
-        source = make_source(self.ipa, "Aerya/scrobr", "ios-v1.12.23", source)
+        source = make_source(self.ipa, "Aerya/Scrobr-iOS-Enhanced", "ios-v1.12.23")
+        source = make_source(self.ipa, "Aerya/Scrobr-iOS-Enhanced", "ios-v1.12.23", source)
         self.assertEqual(len(source["apps"][0]["versions"]), 1)
         self.info["CFBundleShortVersionString"] = "1.12.22"
         self.write_ipa()
-        source = make_source(self.ipa, "Aerya/scrobr", "ios-v1.12.22", source)
+        source = make_source(self.ipa, "Aerya/Scrobr-iOS-Enhanced", "ios-v1.12.22", source)
         self.assertEqual(source["apps"][0]["versions"][0]["version"], "1.12.23")
 
     def test_rejects_wrong_app(self):
         self.info["CFBundleIdentifier"] = "invalid.application"
         self.write_ipa()
         with self.assertRaises(ValueError):
-            make_source(self.ipa, "Aerya/scrobr", "ios-v1.12.23")
+            make_source(self.ipa, "Aerya/Scrobr-iOS-Enhanced", "ios-v1.12.23")
 
 
 if __name__ == "__main__":
