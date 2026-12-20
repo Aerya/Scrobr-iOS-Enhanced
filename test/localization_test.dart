@@ -61,6 +61,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      final remember = find.byType(CheckboxListTile);
+      expect(tester.widget<CheckboxListTile>(remember).value, isTrue);
+      await tester.ensureVisible(remember);
+      await tester.tap(remember);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(remember).value, isFalse);
       final show = find.byTooltip(
         language == 'fr' ? 'Afficher le mot de passe' : 'Show password',
       );
