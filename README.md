@@ -146,7 +146,8 @@ exclusions.
 - Home watch actions are optimistic and queued locally; the queue flushes after
   5 seconds of inactivity and is not persisted across a force-close.
 - Timestamps are rendered in the phone time zone by default, or an optional
-  IANA override, using the bundled `timezone` database.
+  IANA override, using the bundled `timezone` database. History and the watch
+  sync sheet use the account’s 24-hour time setting, which defaults to off.
 - CI runs `flutter analyze --no-fatal-infos` and `flutter test` on pull requests
   and pushes to `main` (`.github/workflows/ci.yml`).
 

@@ -191,11 +191,11 @@ class _WatchSyncSheetState extends State<WatchSyncSheet> {
                         tr("Last batch · {0}", [
                           app.lastWatchSyncAt == null
                               ? '—'
-                              : fmtDateTime(
+                              : fmtAccountDateTime(
                                   app.lastWatchSyncAt!
                                       .toUtc()
                                       .toIso8601String(),
-                                  use24h: true,
+                                  app.settings,
                                 ),
                         ]),
                       ),
