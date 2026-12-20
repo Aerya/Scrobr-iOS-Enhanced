@@ -210,18 +210,40 @@ class MediaCard extends StatelessWidget {
       ].where((e) => e.isNotEmpty).join(' · ');
     }
 
+    final activate = selectable
+        ? onSelect
+        : (onTap ?? () => openMedia(context, item));
+    final canMarkWatched = onWatchToggle != null && !watched && !isPerson;
+    void markWatched() {
+      HapticFeedback.lightImpact();
+      onWatchToggle!.call();
+    }
+
     return Semantics(
       container: true,
       button: true,
-      label: subtitle.isEmpty ? title : '$title, $subtitle',
+      selected: selectable ? selected : null,
+      onTap: activate,
+      onLongPress: onLongPress,
+      customSemanticsActions: canMarkWatched
+          ? {
+              semantics.CustomSemanticsAction(label: tr("Mark watched")):
+                  markWatched,
+            }
+          : null,
+      label: [
+        title,
+        if (subtitle.isNotEmpty) subtitle,
+        if (rating != null && rating > 0 && !isPerson)
+          tr("Rating {0}", [fmtRating(rating)]),
+        if (watched && !isPerson) tr("Watched"),
+      ].join(', '),
       excludeSemantics: true,
       child: SizedBox(
         width: width,
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
-          onTap: selectable
-              ? onSelect
-              : (onTap ?? () => openMedia(context, item)),
+          onTap: activate,
           onLongPress: onLongPress,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -315,7 +337,7 @@ class MediaCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                  if (onWatchToggle != null && !watched && !isPerson)
+                  if (canMarkWatched)
                     Positioned(
                       right: 6,
                       bottom: 6,
@@ -326,10 +348,7 @@ class MediaCard extends StatelessWidget {
                           message: tr("Mark watched"),
                           child: InkWell(
                             customBorder: const CircleBorder(),
-                            onTap: () {
-                              HapticFeedback.lightImpact();
-                              onWatchToggle!.call();
-                            },
+                            onTap: markWatched,
                             child: const Padding(
                               padding: EdgeInsets.all(4),
                               child: Icon(

@@ -13,6 +13,7 @@ server on first launch. Compatible with **Scrob 2.40.0**.
 | `/discover`, `/movies`, `/shows` | Discover rows and native Explore with Popular/Top Rated/Trending plus genre, year, rating, watch, list and my-rating filters |
 | `/search` | Movies, shows, people |
 | `/trending/movies`, `/trending/shows` | Native browse pages |
+| Media cards | Screen reader support for navigation, selection, ratings, watched status and available actions |
 | `/history`, `/continue-watching` | Native with filters, manual scrobble, delete, session clear |
 | `/next-up` | Native, hidden Next Up toggle |
 | `/calendar` | Native day range |
