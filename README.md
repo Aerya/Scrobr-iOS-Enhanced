@@ -89,6 +89,7 @@ link.
 - Movie, show, season, episode, person, collection and studio/company pages
   with cast, crew, recommendations, release dates and where-to-watch.
 - Trending trailer row on Discover.
+- Screen readers can expand and collapse grouped episodes in watch history.
 - Screen readers can open or select media cards, hear ratings and watched
   status, and use the available long-press and Mark watched actions.
 - Actions: mark watched/unwatched (item, season or show), 1–10 ratings,

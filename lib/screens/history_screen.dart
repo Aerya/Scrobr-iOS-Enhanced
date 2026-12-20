@@ -688,6 +688,8 @@ class _HistoryGroupTile extends StatefulWidget {
 class _HistoryGroupTileState extends State<_HistoryGroupTile> {
   bool _open = false;
 
+  void _toggle() => setState(() => _open = !_open);
+
   String _range() {
     final codes = <(int, int)>[];
     for (final event in widget.events) {
@@ -735,12 +737,13 @@ class _HistoryGroupTileState extends State<_HistoryGroupTile> {
             Semantics(
               button: true,
               expanded: _open,
+              onTap: _toggle,
               label:
                   '$title, $subtitle. ${_open ? tr("Collapse") : tr("Expand")}',
               excludeSemantics: true,
               child: InkWell(
                 borderRadius: BorderRadius.circular(kRadius),
-                onTap: () => setState(() => _open = !_open),
+                onTap: _toggle,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
                   child: Row(
