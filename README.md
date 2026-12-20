@@ -80,6 +80,8 @@ link.
 - Follow movies and shows into a private "Following · Calendar" list.
   Followed shows/movies are merged into the Calendar without being collected,
   and the calendar window can be set from 7 to 90 days.
+  Reminders distinguish episodes with matching TMDB and TVDB numbers.
+  Titles without IDs retain accented and non-Latin letters when merged.
 - Explore screen for movies/shows: popular, top rated and trending categories
   with genre, year, rating, watch-state and list filters.
 - Optional Library tab (off by default; enable in Settings) for movies and shows
