@@ -123,7 +123,7 @@ object CalendarNotificationParser {
         if (mediaType == "movie") {
             return "movie:${tmdbId ?: slug(title)}"
         }
-        val showId = showTmdbId ?: showTvdbId
+        val showId = showTmdbId?.toString() ?: showTvdbId?.let { "tvdb-$it" }
         if (showId != null && season != null && episode != null) {
             return "episode:$showId:$season:$episode"
         }

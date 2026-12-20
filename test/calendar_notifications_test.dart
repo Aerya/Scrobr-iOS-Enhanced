@@ -22,6 +22,25 @@ void main() {
       expect(calendarEntryKeyFor(_episode()), 'episode:100:1:2');
     });
 
+    test('equal numbers from different providers keep both episodes', () {
+      final tvdb = _episode()
+        ..remove('show_tmdb_id')
+        ..['show_tvdb_id'] = 100;
+      expect(calendarEntryKeyFor(tvdb), 'episode:tvdb-100:1:2');
+      final rows = mergeCalendarNotificationSources(
+        server: [_episode()],
+        followed: [
+          tvdb,
+          {...tvdb, 'air_date': '2026-12-12'},
+        ],
+      );
+      expect(rows, hasLength(2));
+      expect(
+        calendarEntryKeyFor({...tvdb, 'show_tmdb_id': 100}),
+        'episode:100:1:2',
+      );
+    });
+
     test('server rows without media_type are classified by shape', () {
       final raw = _episode()..remove('media_type');
       expect(calendarEntryMediaType(raw), 'episode');

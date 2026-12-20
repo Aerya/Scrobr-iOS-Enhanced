@@ -15,7 +15,7 @@ server on first launch. Compatible with **Scrob 2.40.0**.
 | `/trending/movies`, `/trending/shows` | Native browse pages |
 | `/history`, `/continue-watching` | Native with filters, manual scrobble, delete, session clear |
 | `/next-up` | Native, hidden Next Up toggle |
-| `/calendar` | Native day range |
+| `/calendar` | Native day range, provider-specific episode reminders |
 | `/lists`, `/list/{id}` | Native CRUD, add/remove toggle, reorder, privacy, per-list sorting |
 | `/profile`, `/profile/{id}` | Native stats, follow, avatar upload/removal, top-rated/recent “see all”, language/genre profile fields |
 | `/stats` | Native watch time, activity, ratings, weekdays, genres |

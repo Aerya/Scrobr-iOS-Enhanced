@@ -86,7 +86,10 @@ String calendarEntryKeyFor(Map<String, dynamic> entry) {
     final tmdbId = entry.i('tmdb_id');
     return 'movie:${tmdbId ?? _slug(title)}';
   }
-  final showId = entry.i('show_tmdb_id') ?? entry.i('show_tvdb_id');
+  final tvdb = entry.i('show_tvdb_id');
+  final showId =
+      entry.i('show_tmdb_id')?.toString() ??
+      (tvdb == null ? null : 'tvdb-$tvdb');
   final season = entry.i('season_number');
   final episode = entry.i('episode_number');
   if (showId != null && season != null && episode != null) {
