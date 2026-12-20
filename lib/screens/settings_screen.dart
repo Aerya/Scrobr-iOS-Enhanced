@@ -699,42 +699,11 @@ class _SettingsScreenState extends State<SettingsScreen>
       if (!mounted) return;
       await showModalBottomSheet<void>(
         context: context,
-        builder: (context) => SafeArea(
-          child: grants.isEmpty
-              ? Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text(tr("No connected apps.")),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: grants.length,
-                  itemBuilder: (context, index) {
-                    final grant = grants[index];
-                    final id = grant.i('id');
-                    return ListTile(
-                      leading: const Icon(Icons.phonelink_lock_outlined),
-                      title: Text(grant.s('client_name') ?? ''),
-                      subtitle: Text(
-                        tr("{0} · approved {1}", [
-                          grant.s('scope') ?? '',
-                          fmtDate(
-                            grant.s('approved_at') ?? grant.s('created_at'),
-                          ),
-                        ]),
-                        style: const TextStyle(fontSize: 10),
-                      ),
-                      trailing: TextButton(
-                        onPressed: id == null
-                            ? null
-                            : () async {
-                                await app.delete('/auth/device/grants/$id');
-                                if (context.mounted) Navigator.pop(context);
-                              },
-                        child: Text(tr("Revoke")),
-                      ),
-                    );
-                  },
-                ),
+        builder: (_) => DeviceGrantsSheet(
+          grants: grants,
+          revoke: (id) async {
+            await app.delete('/auth/device/grants/$id');
+          },
         ),
       );
     } catch (e) {
@@ -1714,4 +1683,80 @@ List<Widget> groupSettingsTiles(BuildContext context, List<Widget> items) {
   }
   flush();
   return out;
+}
+
+class DeviceGrantsSheet extends StatefulWidget {
+  const DeviceGrantsSheet({
+    super.key,
+    required this.grants,
+    required this.revoke,
+  });
+  final List<Map<String, dynamic>> grants;
+  final Future<void> Function(int id) revoke;
+  @override
+  State<DeviceGrantsSheet> createState() => _DeviceGrantsSheetState();
+}
+
+class _DeviceGrantsSheetState extends State<DeviceGrantsSheet> {
+  bool _busy = false;
+  int? _failed;
+  String? _error;
+
+  Future<void> _revoke(int id) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.revoke(id);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _failed = id;
+        _error = tr("Could not revoke access: {0}", [friendlyError(e)]);
+      });
+      return;
+    }
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: widget.grants.isEmpty
+        ? Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(tr("No connected apps.")),
+          )
+        : ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: widget.grants.length,
+            itemBuilder: (context, index) {
+              final grant = widget.grants[index];
+              final id = grant.i('id');
+              return ListTile(
+                leading: const Icon(Icons.phonelink_lock_outlined),
+                title: Text(grant.s('client_name') ?? ''),
+                subtitle: _failed == id && _error != null
+                    ? Text(_error!, style: const TextStyle(color: kDanger))
+                    : Text(
+                        tr("{0} · approved {1}", [
+                          grant.s('scope') ?? '',
+                          fmtDate(
+                            grant.s('approved_at') ?? grant.s('created_at'),
+                          ),
+                        ]),
+                        style: const TextStyle(fontSize: 10),
+                      ),
+                trailing: TextButton(
+                  onPressed: id == null || _busy ? null : () => _revoke(id),
+                  child: Text(tr("Revoke")),
+                ),
+              );
+            },
+          ),
+  );
 }

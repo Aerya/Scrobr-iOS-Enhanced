@@ -5,6 +5,29 @@ import 'package:scrobr/core/format.dart';
 void main() {
   tearDown(() => AppTime.initialize(null));
 
+  test(
+    'account timestamps follow the clock switch and default to 12 hours',
+    () {
+      AppTime.initialize('Asia/Kolkata');
+      const instant = '2026-01-01T07:35:00Z';
+      expect(
+        fmtAccountDateTime(instant, {'time_format_24h': true}),
+        '1 Jan 2026, 13:05',
+      );
+      for (final settings in <Map<String, dynamic>?>[
+        {'time_format_24h': false},
+        {'time_format_24h': null},
+        {},
+        null,
+      ]) {
+        expect(
+          fmtAccountDateTime(instant, settings),
+          matches(RegExp(r'^1 Jan 2026, 1:05\sPM$')),
+        );
+      }
+    },
+  );
+
   test('formats timestamps in the selected IANA zone', () {
     AppTime.initialize('Asia/Kolkata');
     expect(

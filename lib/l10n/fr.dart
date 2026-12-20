@@ -209,6 +209,7 @@ const frenchMessages = <String, String>{
   "Could not import data: {0}": "Impossible d’importer les données : {0}",
   "Could not import list: {0}": "Impossible d’importer la liste : {0}",
   "Could not import {0}: {1}": "Impossible d’importer {0} : {1}",
+  "Could not revoke access: {0}": "Impossible de révoquer cet accès : {0}",
   "Could not load connected apps: {0}":
       "Impossible de charger les applications connectées : {0}",
   "Could not load discovery": "Impossible de charger les découvertes",

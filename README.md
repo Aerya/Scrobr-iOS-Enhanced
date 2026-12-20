@@ -106,7 +106,7 @@ link.
 - Calendar, progress, dropped, existing connection management (toggles,
   schedules, push/sync controls) and About.
 - Settings: preferences, API-key regeneration, password/email/2FA, connected
-  apps, native ZIP data export/import, manage-on-web links for
+  apps with inline errors and retry for failed revocations, native ZIP data export/import, manage-on-web links for
   providers/integrations and an admin panel for settings, users, requests,
   maintenance and database backup/restore.
 - Appearance: system or Allo font with weight, roundness and optical-size
@@ -148,7 +148,8 @@ exclusions.
 - Home watch actions are optimistic and queued locally; the queue flushes after
   5 seconds of inactivity and is not persisted across a force-close.
 - Timestamps are rendered in the phone time zone by default, or an optional
-  IANA override, using the bundled `timezone` database.
+  IANA override, using the bundled `timezone` database. History and the watch
+  sync sheet use the account’s 24-hour time setting, which defaults to off.
 - CI runs `flutter analyze --no-fatal-infos` and `flutter test` on pull requests
   and pushes to `main` (`.github/workflows/ci.yml`).
 

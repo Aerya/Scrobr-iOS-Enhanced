@@ -560,7 +560,10 @@ class _HistoryTile extends StatelessWidget {
               '${(media.s('title') ?? '').isEmpty ? '' : ' · ${media.s('title')}'}'
         : yearOf(media.s('release_date'));
     final time = event.s('watched_at') != null
-        ? fmtDateTime(event.s('watched_at')).split(', ').last
+        ? fmtAccountDateTime(
+            event.s('watched_at'),
+            app.settings,
+          ).split(', ').last
         : '';
     final source = event.s('source');
     final progress = event.d('progress_percent');
