@@ -104,6 +104,7 @@ class _WatchSyncSheetState extends State<WatchSyncSheet> {
                       ),
                     ),
                     IconButton(
+                      tooltip: tr("Close"),
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.close_rounded),
                     ),

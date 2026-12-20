@@ -231,6 +231,7 @@ class _SearchScreenState extends State<SearchScreen> {
             suffixIcon: _controller.text.isEmpty
                 ? null
                 : IconButton(
+                    tooltip: tr("Clear search"),
                     onPressed: () {
                       _controller.clear();
                       _clearResults(clearQuery: true);

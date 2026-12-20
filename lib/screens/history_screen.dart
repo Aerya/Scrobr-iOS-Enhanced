@@ -297,6 +297,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
           ),
           IconButton(
+            tooltip: _searching ? tr("Close search") : tr("Search"),
             onPressed: () {
               setState(() => _searching = !_searching);
               if (!_searching) {

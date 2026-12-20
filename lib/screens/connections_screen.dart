@@ -304,6 +304,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
         title: Text(tr("Connections")),
         actions: [
           IconButton(
+            tooltip: tr("Open web connections"),
             onPressed: _openWeb,
             icon: const Icon(Icons.open_in_new_rounded),
           ),

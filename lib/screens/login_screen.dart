@@ -571,6 +571,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                   Icons.lock_outline_rounded,
                                 ),
                                 suffixIcon: IconButton(
+                                  tooltip: _obscure
+                                      ? tr("Show password")
+                                      : tr("Hide password"),
                                   onPressed: () =>
                                       setState(() => _obscure = !_obscure),
                                   icon: Icon(

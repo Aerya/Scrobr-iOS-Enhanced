@@ -194,10 +194,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
             icon: const Icon(Icons.explore_outlined),
           ),
           IconButton(
+            tooltip: tr("Search"),
             onPressed: () => openSearch(context),
             icon: const Icon(Icons.search_rounded),
           ),
           IconButton(
+            tooltip: tr("Filters"),
             onPressed: _openFilters,
             icon: Badge(
               isLabelVisible: activeFilters > 0,

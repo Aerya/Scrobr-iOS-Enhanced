@@ -107,6 +107,7 @@ class _AdminScreenState extends State<AdminScreen>
             icon: const Icon(Icons.inbox_outlined),
           ),
           IconButton(
+            tooltip: tr("Refresh"),
             onPressed: _reload,
             icon: const Icon(Icons.refresh_rounded),
           ),
