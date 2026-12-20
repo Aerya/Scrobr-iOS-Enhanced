@@ -91,6 +91,10 @@ link.
 - Movie, show, season, episode, person, collection and studio/company pages
   with cast, crew, recommendations, release dates and where-to-watch.
 - Trending trailer row on Discover.
+- Screen readers can expand and collapse grouped episodes in watch history.
+- Screen readers can open or select media cards, hear ratings and watched
+  status, and use the available long-press and Mark watched actions.
+- The Mark watched shortcut on posters has a 48 × 48 logical pixel tap target.
 - Actions: mark watched/unwatched (item, season or show), 1–10 ratings,
   comments with spoilers, Trakt community comments (when enabled), add to list,
   collect/request, drop/undrop, rewatch, trailer launch and timed manual
