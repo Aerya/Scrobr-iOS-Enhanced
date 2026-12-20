@@ -132,7 +132,7 @@ object CalendarNotificationParser {
 
     fun slug(value: String): String {
         val normalized = value.lowercase()
-            .replace(Regex("[^a-z0-9]+"), "-")
+            .replace(Regex("""[^\p{L}\p{M}\p{N}]+"""), "-")
             .trim('-')
         if (normalized.isEmpty()) return "unknown"
         return if (normalized.length <= 80) normalized else normalized.substring(0, 80)

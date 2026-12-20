@@ -62,6 +62,26 @@ void main() {
       );
     });
 
+    test('titles without IDs retain distinct Unicode letters', () {
+      final rows = mergeCalendarNotificationSources(
+        server: [
+          {'title': '東京'},
+          {'title': '大阪'},
+        ],
+        followed: [
+          {'title': '東京'},
+          {'title': 'Été'},
+          {'title': 'Étè'},
+        ],
+      );
+      expect(rows.map(calendarEntryKeyFor), [
+        'movie:東京',
+        'movie:大阪',
+        'movie:été',
+        'movie:étè',
+      ]);
+    });
+
     test('title fallback is stable when ids are missing', () {
       final entry = {
         'air_date': '2026-12-05',

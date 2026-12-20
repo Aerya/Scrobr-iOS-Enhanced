@@ -122,7 +122,7 @@ String _firstTen(String? value) {
 String _slug(String value) {
   final normalized = value
       .toLowerCase()
-      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+      .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true), '-')
       .replaceAll(RegExp(r'^-+|-+$'), '');
   if (normalized.isEmpty) return 'unknown';
   return normalized.length <= 80 ? normalized : normalized.substring(0, 80);
