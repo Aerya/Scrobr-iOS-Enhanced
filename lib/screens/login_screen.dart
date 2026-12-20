@@ -571,6 +571,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                   Icons.lock_outline_rounded,
                                 ),
                                 suffixIcon: IconButton(
+                                  tooltip: _obscure
+                                      ? tr("Show password")
+                                      : tr("Hide password"),
                                   onPressed: () =>
                                       setState(() => _obscure = !_obscure),
                                   icon: Icon(
@@ -582,17 +585,21 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            CheckboxListTile(
-                              contentPadding: EdgeInsets.zero,
-                              dense: true,
-                              value: _remember,
-                              onChanged: (v) =>
-                                  setState(() => _remember = v ?? true),
-                              title: Text(
-                                tr("Stay logged in"),
-                                style: TextStyle(fontSize: 12),
+                            Material(
+                              type: MaterialType.transparency,
+                              child: CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                dense: true,
+                                value: _remember,
+                                onChanged: (v) =>
+                                    setState(() => _remember = v ?? true),
+                                title: Text(
+                                  tr("Stay logged in"),
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
                               ),
-                              controlAffinity: ListTileControlAffinity.leading,
                             ),
                           ],
                           if (_error != null) ...[

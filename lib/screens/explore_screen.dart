@@ -135,6 +135,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         title: Text(tr("Explore")),
         actions: [
           IconButton(
+            tooltip: tr("Explore filters"),
             onPressed: _openFilters,
             icon: Badge(
               isLabelVisible: _filters.count > 0,

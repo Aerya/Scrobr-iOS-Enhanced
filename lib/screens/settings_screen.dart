@@ -1081,6 +1081,9 @@ class _SettingsScreenState extends State<SettingsScreen>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
+                        tooltip: _showKey
+                            ? tr("Hide API key")
+                            : tr("Show API key"),
                         onPressed: () => setState(() => _showKey = !_showKey),
                         icon: Icon(
                           _showKey
@@ -1089,6 +1092,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                         ),
                       ),
                       IconButton(
+                        tooltip: tr("Regenerate API key"),
                         onPressed: _regenerateKey,
                         icon: const Icon(Icons.refresh_rounded),
                       ),

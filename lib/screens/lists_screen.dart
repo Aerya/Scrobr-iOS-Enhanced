@@ -295,7 +295,11 @@ class _ListsScreenState extends State<ListsScreen> {
                   PopupMenuItem(value: source, child: Text(source.label)),
               ],
             ),
-            IconButton(onPressed: _create, icon: const Icon(Icons.add_rounded)),
+            IconButton(
+              tooltip: tr("New list"),
+              onPressed: _create,
+              icon: const Icon(Icons.add_rounded),
+            ),
           ],
         ],
       ),

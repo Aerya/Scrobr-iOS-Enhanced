@@ -179,6 +179,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         title: Text(tr("Calendar")),
         actions: [
           IconButton(
+            tooltip: tr("Refresh"),
             onPressed: _refreshing ? null : _refresh,
             icon: _refreshing
                 ? const SizedBox(
