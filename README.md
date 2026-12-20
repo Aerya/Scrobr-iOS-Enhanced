@@ -104,7 +104,7 @@ link.
 - Calendar, progress, dropped, existing connection management (toggles,
   schedules, push/sync controls) and About.
 - Settings: preferences, API-key regeneration, password/email/2FA, connected
-  apps, native ZIP data export/import, manage-on-web links for
+  apps with inline errors and retry for failed revocations, native ZIP data export/import, manage-on-web links for
   providers/integrations and an admin panel for settings, users, requests,
   maintenance and database backup/restore.
 - Appearance: system or Allo font with weight, roundness and optical-size
