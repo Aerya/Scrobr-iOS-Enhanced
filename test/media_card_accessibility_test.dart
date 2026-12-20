@@ -20,6 +20,27 @@ Future<void> _mount(WidgetTester tester, MediaCard card) async {
 }
 
 void main() {
+  testWidgets('a tap near the watched shortcut edge does not open the poster', (
+    tester,
+  ) async {
+    var watched = 0;
+    await _mount(
+      tester,
+      MediaCard(
+        item: _item,
+        onTap: () => fail('Unexpected navigation'),
+        onWatchToggle: () async {
+          watched++;
+        },
+      ),
+    );
+    final target = tester.getRect(find.byTooltip('Mark watched'));
+    expect(target.size, const Size.square(48));
+    await tester.tapAt(target.centerLeft + const Offset(2, 0));
+    await tester.pumpAndSettle();
+    expect(watched, 1);
+  });
+
   testWidgets('media card exposes navigation, long press and mark watched', (
     tester,
   ) async {

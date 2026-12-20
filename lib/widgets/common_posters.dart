@@ -339,22 +339,29 @@ class MediaCard extends StatelessWidget {
                     ),
                   if (canMarkWatched)
                     Positioned(
-                      right: 6,
-                      bottom: 6,
+                      right: 0,
+                      bottom: 0,
+                      width: 48,
+                      height: 48,
                       child: Material(
-                        color: Colors.black.withValues(alpha: 0.7),
-                        shape: const CircleBorder(),
+                        type: MaterialType.transparency,
                         child: Tooltip(
                           message: tr("Mark watched"),
                           child: InkWell(
                             customBorder: const CircleBorder(),
                             onTap: markWatched,
-                            child: const Padding(
-                              padding: EdgeInsets.all(4),
-                              child: Icon(
-                                Icons.check_rounded,
-                                size: 18,
-                                color: Colors.white,
+                            child: Center(
+                              child: Ink(
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.7),
+                                  shape: BoxShape.circle,
+                                ),
+                                padding: const EdgeInsets.all(4),
+                                child: const Icon(
+                                  Icons.check_rounded,
+                                  size: 18,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
                           ),

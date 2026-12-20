@@ -14,7 +14,7 @@ server on first launch. Compatible with **Scrob 2.40.0**.
 | `/search` | Movies, shows, people |
 | `/trending/movies`, `/trending/shows` | Native browse pages |
 | Grouped episodes | Screen reader actions to expand and collapse history groups |
-| Media cards | Screen reader support for navigation, selection, ratings, watched status and available actions |
+| Media cards | Screen reader support for navigation, selection, ratings, watched status and available actions. Mark watched has a 48 × 48 logical pixel tap target. |
 | `/history`, `/continue-watching` | Native with filters, manual scrobble, delete, session clear |
 | `/next-up` | Native, hidden Next Up toggle |
 | `/calendar` | Native day range |
