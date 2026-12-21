@@ -23,11 +23,23 @@ check() {
   grep -Fxq "version=$3" "$GITHUB_OUTPUT"
   grep -Fxq "build_number=$4" "$GITHUB_OUTPUT"
 }
-check v1.13.10 v1.13.10 1.13.10 11310
-check 1.13.9 v1.13.9 1.13.9 11309
-check "$tag" "$tag" "$tag" 11309
+second=$(git rev-parse HEAD)
+second_tag=dev-${second:0:8}
+git tag "$second_tag"
+check v1.13.10 v1.13.10 1.13.10 100005
+check 1.13.10-beta v1.13.10-beta 1.13.10-beta 100004
+check "$second_tag" "$second_tag" "$second_tag" 100004
+check "$tag" "$tag" "$tag" 100002
 [[ $(git rev-parse HEAD) == "$sha" ]]
-GITHUB_REF_TYPE=tag GITHUB_REF_NAME="$tag" check "" "$tag" "$tag" 11309
+GITHUB_REF_TYPE=tag GITHUB_REF_NAME="$tag" check "" "$tag" "$tag" 100002
+check 1.13.7 v1.13.7 1.13.7 100003
+git tag -d v1.13.8 v1.13.9 >/dev/null
+check "$tag" "$tag" "$tag" 100002
+git checkout -q --detach "$second"
+git commit -qm third --allow-empty
+check v1.13.8 v1.13.8 1.13.8 100007
+git clone --quiet --no-local --depth 1 . shallow
+if (cd shallow && bash "$script" v1.13.8 2>/dev/null); then exit 1; fi
 git tag dev-0000000
 for bad in dev-0000000 dev-missing vdev-abc 1.2; do
   if bash "$script" "$bad" 2>/dev/null; then exit 1; fi

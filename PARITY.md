@@ -74,8 +74,8 @@ widgets also fall back to the public TMDB/TVDB URL if the proxy fails.
 
 ## Signing / release
 
-Development tags use `dev-<commit>` for both APKs and bundles. They keep the
-preceding numbered release’s versionCode and stay marked as pre-releases.
+Development tags use `dev-<commit>` for both APKs and bundles. All variants share
+a commit-based versionCode. Stable builds reserve the next code on the same commit.
 
 See `README.md` and `.skills/release-apk/SKILL.md`. CI decodes
 `ANDROID_KEYSTORE_BASE64` into `android/app/release.keystore`, writes the ignored

@@ -4,8 +4,10 @@ Tag pushes (`dev-*` and `v*`) run `.github/workflows/release-all-abis.yml`, not 
 `.github/workflows/release.yml` (which is now manual-only).
 
 - **Dev builds** use an annotated `dev-<short SHA>` tag on the green commit.
-  Both workflows keep the tag as the build name, reuse the latest numbered
-  ancestor's versionCode and publish a GitHub pre-release. For an older
+  Both workflows publish a GitHub pre-release using the tag as the build name.
+  Use full history from successive green main commits. All APKs and the AAB
+  use 100000 + twice the reachable commit count, plus one for stable tags.
+  Rebuilds are deterministic. Keep main history intact. For an older
   commit without the trigger, dispatch both workflows from main with the
   existing dev tag as the version. They check out that exact commit.
 - **push tag** `v*`: the tag name is the version; the release is a pre-release
