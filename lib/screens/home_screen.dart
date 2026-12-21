@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/actions.dart';
 import '../core/allo_typography.dart';
 import '../core/app_state.dart';
+import '../core/episode_spoilers.dart';
 import '../core/concurrency.dart';
 import '../core/dashboard.dart';
 import '../core/format.dart';
@@ -850,7 +851,12 @@ class _HomeScreenState extends State<HomeScreen> {
           posterUrl: ScrobScope.of(context)
               .imageUrl(posterPathFor(item), size: 'w185'),
           episodeCode: code,
-          subtitle: item.b('_loading')
+          subtitle:
+              item.b('_loading') ||
+                  EpisodeSpoilers(
+                    ScrobScope.of(context).settings,
+                    watched: item.b('watched'),
+                  ).hides('titles')
               ? null
               : (item.s('episode_name') ?? item.s('title')),
           loading: item.b('_loading'),

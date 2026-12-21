@@ -40,7 +40,7 @@ by source inspection.
 | History | General history, individual episodes, whole seasons and scoped history for shows, seasons and lists on 2.41+ | Scoped history requires server support |
 | Mark watched through an episode | Confirms the cutoff and uses individual episode writes, including on older servers | Regular seasons only. Episodes without confirmed air dates are skipped |
 | Explore and Home | Dropped-title filters, section order and visibility, Next Up actions and grid/list preferences | One-click watch preference |
-| Spoilers | Hides comments explicitly marked as spoilers | Configure episode spoiler protection. Android does not apply these preferences to unwatched episode details |
+| Spoilers | Configure unwatched episode titles, summaries, stills, ratings, runtime and comments in Settings. Reveal on the episode page. | The controls appear when the account exposes spoiler preferences. Android system notifications remain separate. |
 | Connections | Device approvals and optional skipping of unmatched titles on Plex, Jellyfin and Emby | Link new connections |
 
 ## Deliberate exclusions (per product direction)

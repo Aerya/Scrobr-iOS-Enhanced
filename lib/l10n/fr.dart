@@ -885,6 +885,15 @@ const frenchMessages = <String, String>{
   "Sort: {0}": "Tri : {0}",
   "Specials": "Épisodes spéciaux",
   "Spoiler — tap to reveal": "Spoiler — toucher pour afficher",
+  "Episode titles": "Titres des épisodes",
+  "Episode overviews": "Résumés des épisodes",
+  "Episode images": "Images des épisodes",
+  "Episode ratings": "Notes des épisodes",
+  "Episode runtime": "Durée des épisodes",
+  "Hide for unwatched episodes": "Masquer pour les épisodes non vus",
+  "Spoiler protection": "Protection contre les spoilers",
+  "Reveal spoilers": "Afficher les spoilers",
+  "Hide spoilers": "Masquer les spoilers",
   "Start a show and its next episode will appear here.":
       "Commencez une série et son prochain épisode apparaîtra ici.",
   "Start a show and its progress will appear here.":

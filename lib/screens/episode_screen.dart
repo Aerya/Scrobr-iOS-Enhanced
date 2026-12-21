@@ -4,6 +4,7 @@ import '../core/actions.dart';
 import '../core/allo_typography.dart';
 import '../core/app_state.dart';
 import '../core/app_time.dart';
+import '../core/episode_spoilers.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
 import '../core/nav.dart';
@@ -92,6 +93,8 @@ class _EpisodeScreenState extends State<EpisodeScreen> {
     }
   }
 
+  bool _revealed = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -125,15 +128,20 @@ class _EpisodeScreenState extends State<EpisodeScreen> {
               ),
             );
           }
-          final detail = snapshot.data ?? const {};
+          final app = ScrobScope.of(context);
+          final raw = snapshot.data ?? const <String, dynamic>{};
+          final protection = EpisodeSpoilers(
+            app.settings,
+            watched: raw.b('watched'),
+          );
+          final detail = _revealed ? raw : protection.visible(raw);
           final show = asMap(detail['show']);
           final episode = <String, dynamic>{
-            ...detail,
+            ...raw,
             'type': 'episode',
             'show_tmdb_id': widget.showTmdbId,
             'show_title': show.s('title') ?? widget.showTitle,
           };
-          final app = ScrobScope.of(context);
           final still = app.imageUrl(detail.s('still_path'), size: 'w780');
           final showPoster = app.imageUrl(show.s('poster_path'), size: 'w185');
           final episodes = detail.maps('episodes');
@@ -290,6 +298,21 @@ class _EpisodeScreenState extends State<EpisodeScreen> {
                           ),
                         ),
                         const SizedBox(height: 4),
+                        if (protection.active)
+                          TextButton.icon(
+                            icon: Icon(
+                              _revealed
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                            ),
+                            label: Text(
+                              _revealed
+                                  ? tr("Hide spoilers")
+                                  : tr("Reveal spoilers"),
+                            ),
+                            onPressed: () =>
+                                setState(() => _revealed = !_revealed),
+                          ),
                         Text(
                           detail.s('title') ?? tr("Episode"),
                           style: const TextStyle(
@@ -425,23 +448,25 @@ class _EpisodeScreenState extends State<EpisodeScreen> {
                       showPoster: showPoster,
                     ),
                   ),
-                SliverToBoxAdapter(
-                  child: CommentsSection(
-                    mediaType: 'episode',
-                    tmdbId: detail.i('tmdb_id'),
-                    seasonNumber: widget.seasonNumber,
-                    episodeNumber: widget.episodeNumber,
-                    title: tr("Episode comments"),
+                if (_revealed || !protection.hides('comments')) ...[
+                  SliverToBoxAdapter(
+                    child: CommentsSection(
+                      mediaType: 'episode',
+                      tmdbId: detail.i('tmdb_id'),
+                      seasonNumber: widget.seasonNumber,
+                      episodeNumber: widget.episodeNumber,
+                      title: tr("Episode comments"),
+                    ),
                   ),
-                ),
-                SliverToBoxAdapter(
-                  child: TraktCommentsSection(
-                    mediaType: 'episode',
-                    tmdbId: detail.i('tmdb_id'),
-                    seasonNumber: widget.seasonNumber,
-                    episodeNumber: widget.episodeNumber,
+                  SliverToBoxAdapter(
+                    child: TraktCommentsSection(
+                      mediaType: 'episode',
+                      tmdbId: detail.i('tmdb_id'),
+                      seasonNumber: widget.seasonNumber,
+                      episodeNumber: widget.episodeNumber,
+                    ),
                   ),
-                ),
+                ],
                 const SliverToBoxAdapter(child: SizedBox(height: 30)),
               ],
             ),

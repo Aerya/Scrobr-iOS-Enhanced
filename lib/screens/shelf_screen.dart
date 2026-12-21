@@ -5,6 +5,7 @@ import '../core/actions.dart';
 import '../core/allo_typography.dart';
 import '../core/app_state.dart';
 import '../core/dashboard.dart';
+import '../core/episode_spoilers.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
 import '../core/nav.dart';
@@ -131,11 +132,16 @@ class _NextUpScreenState extends State<NextUpScreen> {
   List<Map<String, dynamic>> _filter(List<Map<String, dynamic>> items) {
     final query = _query.trim().toLowerCase();
     if (query.isEmpty) return items;
+    final settings = ScrobScope.of(context).settings;
     return items.where((item) {
+      final hideTitle = EpisodeSpoilers(
+        settings,
+        watched: item.b('watched'),
+      ).hides('titles');
       final text = [
         item.s('show_title'),
-        item.s('title'),
-        item.s('episode_name'),
+        if (!hideTitle) item.s('title'),
+        if (!hideTitle) item.s('episode_name'),
         if (item.i('season_number') != null) 's${item.i('season_number')}',
         if (item.i('episode_number') != null) 'e${item.i('episode_number')}',
       ].whereType<String>().join(' ').toLowerCase();
@@ -672,8 +678,15 @@ class _WideMediaTile extends StatelessWidget {
   Widget build(BuildContext context) {
     Localizations.localeOf(context);
     final app = ScrobScope.of(context);
-    final poster = app.imageUrl(posterPathFor(media), size: 'w185');
-    final title = media.s('show_title') ?? media.s('title') ?? '';
+    final display = media.i('episode_number') == null
+        ? media
+        : EpisodeSpoilers(
+            app.settings,
+            watched: media.b('watched'),
+          ).visible(media);
+    final poster = app.imageUrl(posterPathFor(display), size: 'w185');
+    final title =
+        display.s('show_title') ?? display.s('title') ?? tr("Episode");
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: onTap ?? () => openMedia(context, media),

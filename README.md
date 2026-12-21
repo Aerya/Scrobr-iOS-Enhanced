@@ -105,6 +105,8 @@ link.
   with cast, crew, recommendations, release dates and where-to-watch.
 - Trending trailer row on Discover.
 - Screen readers can expand and collapse grouped episodes in watch history.
+- On servers offering spoiler protection, choose which unwatched episode
+  details to hide in Settings. Reveal them temporarily on the episode page.
 - Screen readers can open or select media cards, hear ratings and watched
   status, and use the available long-press and Mark watched actions.
 - The Mark watched shortcut on posters has a 48 × 48 logical pixel tap target.
