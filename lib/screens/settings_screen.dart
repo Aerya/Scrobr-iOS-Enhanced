@@ -1280,6 +1280,17 @@ class _SettingsScreenState extends State<SettingsScreen>
                   value: settings.b('rate_prompt_movies'),
                   onChanged: (v) => _set('rate_prompt_movies', v),
                 ),
+                if (settings['one_click_watched'] is bool)
+                  SwitchListTile(
+                    title: Text(tr("One-click watched")),
+                    subtitle: Text(
+                      tr(
+                        "Skip the watch history sheet for a first play on movie and episode pages.",
+                      ),
+                    ),
+                    value: settings.b('one_click_watched'),
+                    onChanged: (v) => _set('one_click_watched', v),
+                  ),
                 SwitchListTile(
                   title: Text(tr("Prompt to rate episodes after watching")),
                   value: settings.b('rate_prompt_episodes'),

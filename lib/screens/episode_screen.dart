@@ -16,6 +16,7 @@ import '../widgets/common.dart';
 import '../widgets/detail_header.dart';
 import '../widgets/session.dart';
 import '../widgets/trakt_comments.dart';
+import '../widgets/watch_history_sheet.dart';
 
 class EpisodeScreen extends StatefulWidget {
   const EpisodeScreen({
@@ -354,11 +355,11 @@ class _EpisodeScreenState extends State<EpisodeScreen> {
                           active: watched,
                           onTap: () async {
                             if (_marking) return;
-                            final changed = await toggleWatched(
+                            final changed = await watchFromDetail(
                               context,
                               episode,
                             );
-                            if (changed) _reload();
+                            if (mounted && changed) _reload();
                           },
                         ),
                         const SizedBox(height: 8),

@@ -88,6 +88,7 @@ Future<bool> toggleWatched(
   Map<String, dynamic> media, {
   bool? target,
   bool promptRating = true,
+  DateTime? watchedAt,
 }) async {
   final app = ScrobScope.read(context);
   final type = media.s('type') ?? 'movie';
@@ -97,7 +98,11 @@ Future<bool> toggleWatched(
     if (watched) {
       final body = watchBody;
       if (body == null) return false;
-      await app.post('/history', body);
+      await app.post('/history', {
+        ...body,
+        if (watchedAt != null)
+          'watched_at': watchedAt.toUtc().toIso8601String(),
+      });
       if (type == 'movie') {
         final tmdb = media.i('tmdb_id');
         if (tmdb != null) app.noteMovieWatched(tmdb, true);

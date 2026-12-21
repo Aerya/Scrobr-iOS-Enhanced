@@ -73,6 +73,20 @@ class AppTime {
     }
   }
 
+  static DateTime wallTime(DateTime date, int hour, int minute) {
+    final id = _zoneId;
+    if (id == null)
+      return DateTime(date.year, date.month, date.day, hour, minute);
+    return tz.TZDateTime(
+      tz.getLocation(id),
+      date.year,
+      date.month,
+      date.day,
+      hour,
+      minute,
+    );
+  }
+
   static DateTime now() {
     final id = _zoneId;
     if (id == null) return DateTime.now();

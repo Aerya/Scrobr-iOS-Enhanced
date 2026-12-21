@@ -1045,6 +1045,16 @@ const frenchMessages = <String, String>{
   "Watch an episode and the next one will appear here.":
       "Regardez un épisode et le suivant apparaîtra ici.",
   "Watch history": "Historique de visionnage",
+  "One-click watched": "Vu en un clic",
+  "Skip the watch history sheet for a first play on movie and episode pages.": "Ignorer l’historique lors du premier visionnage depuis la fiche d’un film ou d’un épisode.",
+  "Could not load plays": "Impossible de charger les visionnages",
+  "No plays yet": "Aucun visionnage",
+  "Add a rewatch now": "Ajouter un revisionnage maintenant",
+  "Watched now": "Vu maintenant",
+  "Choose watch date and time": "Choisir la date et l’heure du visionnage",
+  "Remove all plays for this title?":
+      "Supprimer tous les visionnages de ce titre ?",
+  "Choose a time in the past": "Choisissez une heure passée",
   "Watch progress": "Progression de visionnage",
   "Watch sync error: {0}": "Erreur de synchronisation des visionnages : {0}",
   "Watch sync failed — retrying":

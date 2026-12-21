@@ -122,6 +122,9 @@ link.
   From a regular episode, confirm **Mark watched through this episode** to
   log only unwatched episodes in that season with a confirmed air date up
   to today. Retrying checks the latest watch state before continuing.
+- On servers with One-click watched, movie and episode pages let you review
+  plays, log a rewatch or choose a date and time in the app's time zone.
+  Turn on One-click watched to log a first play immediately.
 - Lists (watchlist, private/friends/public), create/edit/delete, per-list
   sorting and add/remove toggles with membership checks.
 - Profiles with follow/unfollow, top rated and recently watched rows with
