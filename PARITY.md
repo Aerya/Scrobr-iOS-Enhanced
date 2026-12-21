@@ -2,7 +2,9 @@
 
 The app is a native Flutter client over `/api/proxy`; it does not embed the web
 UI or bundle any server address. The user supplies and verifies their own Scrob
-server on first launch. Compatible with **Scrob 2.40.0**.
+server on first launch. Development baseline **Scrob 2.40.0**. The
+[2.43.2 impact review](docs/audits/2026-12-21-scrob-2.43.2.md) covers Scrobr 1.13.7
+by source inspection.
 
 ## Native screens
 
@@ -28,13 +30,24 @@ server on first launch. Compatible with **Scrob 2.40.0**.
 | `/admin` | Native settings, users (create/reset/disable 2FA/delete), requests, cache, metadata heal, database backup/restore |
 | `/about` | Native About with server/version/source links |
 
+## Scrob 2.41.0 through 2.43.2
+
+| Area | What Scrobr 1.13.7 supports | Web controls and Android limitations |
+| --- | --- | --- |
+| First account | Sign in after setup and register additional accounts where permitted | Enter the setup token for the first administrator |
+| Calendar | Watchlisted shows can appear alongside followed titles and feed reminders | Android has no separate watchlist-origin label |
+| Lists | Refresh to see changes from automatic cleanup | Configure cleanup, include earlier watches or restore removals within seven days |
+| History | General history, individual episodes and whole seasons | Show, season and list history views and marking watched through a chosen episode |
+| Explore and Home | Native filters, sorting and shortcuts | Dropped-title filter, web section order and visibility, grid/list preferences and one-click watch preference |
+| Spoilers | Hides comments explicitly marked as spoilers | Configure episode spoiler protection. Android does not apply these preferences to unwatched episode details |
+| Connections | Shows the requested device scope and supports approval and revocation | Configure skipping unmatched items on supported media connections |
+
 ## Deliberate exclusions (per product direction)
 
 - OIDC/SSO and OIDC identities.
 - In-app video playback.
 - Provider/account linking: opens the web UI; the app manages existing
   connections only.
-- Localization: the Android UI is English-only.
 - External rating sources (IMDb, Rotten Tomatoes, Metacritic, Letterboxd,
   Trakt): the app shows TMDB and your own ratings only.
 - TVDB-only titles without a TMDB id open the matching web detail page.
@@ -53,6 +66,8 @@ widgets also fall back to the public TMDB/TVDB URL if the proxy fails.
 
 - Native export: `GET /export/data` ZIP, shared via Android.
 - Native import: `.zip` picker → `POST /export/import`.
+- On 2.43.2, new Scrob exports include dropped shows and movies. Android
+  requests watched-data import, which also restores those entries when present.
 - Native admin backup/restore: `.bak` file.
 
 ## Signing / release
