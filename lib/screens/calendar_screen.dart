@@ -356,6 +356,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 }
 
+bool isWatchlistGroup(Iterable<Map<String, dynamic>> episodes) =>
+    episodes.any((entry) => entry.b('from_watchlist'));
+
 class _CalendarShowGroup extends StatelessWidget {
   const _CalendarShowGroup({required this.episodes});
 
@@ -394,6 +397,8 @@ class _CalendarShowGroup extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
+                if (isWatchlistGroup(episodes))
+                  TagChip(label: tr("From watchlist")),
                 ...episodes.map((entry) {
                   final showId = entry.i('show_tmdb_id');
                   final season = entry.i('season_number');

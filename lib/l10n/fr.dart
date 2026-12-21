@@ -360,6 +360,7 @@ const frenchMessages = <String, String>{
   "Drop show": "Abandonner la série",
   "Only dropped": "Titres abandonnés uniquement",
   "Exclude dropped": "Exclure les titres abandonnés",
+  "From watchlist": "Liste à voir",
   "Dropped": "Abandonnés",
   "Edit": "Modifier",
   "Edit comment": "Modifier le commentaire",

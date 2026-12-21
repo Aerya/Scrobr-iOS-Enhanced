@@ -93,6 +93,7 @@ link.
   Followed shows/movies are merged into the Calendar without being collected,
   and the calendar window can be set from 7 to 90 days.
   Reminders distinguish episodes with matching TMDB and TVDB numbers.
+  A From watchlist label identifies shows added by the server watchlist.
   Titles without IDs retain accented and non-Latin letters when merged.
 - Explore screen for movies/shows: popular, top rated and trending categories
   with genre, year, rating, watch-state and list filters. Accounts with Scrob
