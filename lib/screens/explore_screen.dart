@@ -2,13 +2,16 @@ import 'package:material_ui/material_ui.dart' hide Text;
 
 import '../core/allo_typography.dart';
 import '../core/app_state.dart';
+import '../core/dashboard.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
 import '../core/genres.dart';
+import '../core/nav.dart';
 import '../core/theme.dart';
 import '../core/timing.dart';
 import '../l10n/strings.dart';
 import '../widgets/common.dart';
+import '../widgets/view_mode_button.dart';
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key, this.initialType = 'movie'});
@@ -134,6 +137,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       appBar: AppBar(
         title: Text(tr("Explore")),
         actions: [
+          ViewModeButton(_type == 'movie' ? 'movies' : 'shows'),
           IconButton(
             tooltip: tr("Explore filters"),
             onPressed: _openFilters,
@@ -234,34 +238,68 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
     return RefreshIndicator(
       onRefresh: () => _load(reset: true),
-      child: GridView.builder(
-        controller: _scroll,
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 150,
-          mainAxisSpacing: 16,
-          crossAxisSpacing: 10,
-          childAspectRatio: 0.50,
-        ),
-        itemCount: _items.length + (_loading ? 1 : 0),
-        itemBuilder: (context, index) {
-          if (index >= _items.length) {
-            return const Center(
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
+      child:
+          listViewFor(
+            ScrobScope.of(context).settings,
+            _type == 'movie' ? 'movies' : 'shows',
+          )
+          ? ListView.builder(
+              controller: _scroll,
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: _items.length + (_loading ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (index >= _items.length)
+                  return const Center(child: CircularProgressIndicator());
+                final item = _items[index];
+                final title = item.s('title') ?? item.s('name') ?? '';
+                final poster = ScrobScope.of(context)
+                    .imageUrl(posterPathFor(item), size: 'w185');
+                return ListTile(
+                  leading: SizedBox(
+                    width: 36,
+                    height: 54,
+                    child: Poster(url: poster, title: title),
+                  ),
+                  title: Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    yearOf(item.s('release_date') ?? item.s('first_air_date')),
+                  ),
+                  onTap: () => openMedia(context, item),
+                );
+              },
+            )
+          : GridView.builder(
+              controller: _scroll,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 150,
+                mainAxisSpacing: 16,
+                crossAxisSpacing: 10,
+                childAspectRatio: 0.50,
               ),
-            );
-          }
-          final item = _items[index];
-          return LayoutBuilder(
-            builder: (context, constraints) =>
-                MediaCard(item: item, width: constraints.maxWidth),
-          );
-        },
-      ),
+              itemCount: _items.length + (_loading ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (index >= _items.length) {
+                  return const Center(
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  );
+                }
+                final item = _items[index];
+                return LayoutBuilder(
+                  builder: (context, constraints) =>
+                      MediaCard(item: item, width: constraints.maxWidth),
+                );
+              },
+            ),
     );
   }
 }

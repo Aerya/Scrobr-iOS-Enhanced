@@ -62,3 +62,19 @@ Map<String, dynamic>? episodeCollectionRequest(Map<String, dynamic> item) {
     },
   };
 }
+
+bool listViewFor(Map<String, dynamic>? settings, String page) {
+  final layout = asMap(settings?['view_modes'])[page];
+  if (layout == 'grid' || layout == 'list') return layout == 'list';
+  return page == 'next_up';
+}
+
+Map<String, dynamic> toggleViewPatch(
+  Map<String, dynamic>? settings,
+  String page,
+) => {
+  'view_modes': {
+    ...asMap(settings?['view_modes']),
+    page: listViewFor(settings, page) ? 'grid' : 'list',
+  },
+};

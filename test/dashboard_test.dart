@@ -2,6 +2,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:scrobr/core/dashboard.dart';
 
 void main() {
+  test(
+    'view defaults preserve native layout and toggles retain other pages',
+    () {
+      expect(listViewFor(null, 'next_up'), true);
+      expect(listViewFor({}, 'movies'), false);
+      expect(listViewFor({'view_modes': null}, 'shows'), false);
+      final current = {
+        'view_modes': {'movies': 'list', 'next_up': 'grid'},
+      };
+      expect(listViewFor(current, 'next_up'), false);
+      expect(toggleViewPatch(current, 'shows'), {
+        'view_modes': {'next_up': 'grid', 'movies': 'list', 'shows': 'list'},
+      });
+      expect(toggleViewPatch(current, 'movies'), {
+        'view_modes': {'next_up': 'grid', 'movies': 'grid'},
+      });
+      expect(current['view_modes']?['movies'], 'list');
+    },
+  );
   test('hero collection targets the episode rather than its series', () {
     const episode = {
       'show_tmdb_id': 44,

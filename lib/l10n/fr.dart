@@ -343,6 +343,8 @@ const frenchMessages = <String, String>{
   "Disabled": "Désactivé",
   "Discard": "Abandonner",
   "Dashboard": "Tableau de bord",
+  "Grid view": "Vue en grille",
+  "List view": "Vue en liste",
   "Home sections": "Sections de l’accueil",
   "All sections are hidden": "Toutes les sections sont masquées",
   "Discover": "Découvrir",

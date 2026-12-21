@@ -76,6 +76,8 @@ link.
 - On supported servers, open Home → More → Dashboard to see your web section
   layout. Use Home sections to reorder or hide rows. Discover opens on demand.
   The first Next Up episode offers watch, list and collection actions.
+- Toggle grid or list view independently in Next Up, Explore Movies and
+  Explore Shows on servers that expose view preferences.
 - Home: swipeable Shows | Movies tabs, per-tab sorting (last watched, recently
   added, title, TMDB rating, my rating, year and random), and a customisable
   quick-shortcut row.
