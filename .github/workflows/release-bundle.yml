@@ -4,10 +4,11 @@ on:
   push:
     tags:
       - "v*"
+      - "dev-*"
   workflow_dispatch:
     inputs:
       version:
-        description: "Version tag to build (e.g. v1.2.3)"
+        description: "Existing dev-<commit> tag or numbered version (e.g. v1.2.3)"
         required: true
         type: string
       checkout_ref:
@@ -30,7 +31,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.checkout_ref || github.ref }}
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        env:
+          RELEASE_INPUT: ${{ inputs.version }}
+        run: bash .github/scripts/release-version.sh "$RELEASE_INPUT"
+
+      - name: Select optional numbered build source
+        if: inputs.checkout_ref != '' && !startsWith(steps.version.outputs.tag, 'dev-')
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.checkout_ref }}
 
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -46,31 +60,6 @@ jobs:
           cache: true
       - name: Install Android NDK
         uses: ./.github/actions/install-android-ndk
-
-
-      - name: Resolve version
-        id: version
-        shell: bash
-        run: |
-          set -euo pipefail
-          raw="${{ inputs.version }}"
-          if [ -z "$raw" ]; then
-            raw="${GITHUB_REF_NAME:-}"
-          fi
-          if [ -z "$raw" ]; then
-            echo "::error::A version tag is required"
-            exit 1
-          fi
-          version="${raw#v}"
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Invalid version '$raw' (expected a tag like v1.2.3)"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          IFS='.' read -r major minor patch <<< "${version%%-*}"
-          build_number=$((10#$major * 10000 + 10#$minor * 100 + 10#$patch))
-          echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
-          echo "Building Scrobr $version as an Android App Bundle"
 
       - name: Install dependencies
         run: flutter pub get
@@ -126,7 +115,7 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
           set -euo pipefail
-          tag="v${{ steps.version.outputs.version }}"
+          tag="${{ steps.version.outputs.tag }}"
           for attempt in $(seq 1 15); do
             if gh release view "$tag" >/dev/null 2>&1; then
               echo "Release $tag already exists"
@@ -153,8 +142,8 @@ jobs:
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           token: ${{ secrets.RELEASE_TOKEN || github.token }}
-          tag_name: v${{ steps.version.outputs.version }}
-          name: Scrobr v${{ steps.version.outputs.version }}
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Scrobr ${{ steps.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
           files: scrobr-${{ steps.version.outputs.version }}.aab
           generate_release_notes: true

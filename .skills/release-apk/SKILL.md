@@ -1,8 +1,13 @@
 # Release APK workflow
 
-Tag pushes (`v*`) run `.github/workflows/release-all-abis.yml`, not the plain
+Tag pushes (`dev-*` and `v*`) run `.github/workflows/release-all-abis.yml`, not the plain
 `.github/workflows/release.yml` (which is now manual-only).
 
+- **Dev builds** use an annotated `dev-<short SHA>` tag on the green commit.
+  Both workflows keep the tag as the build name, reuse the latest numbered
+  ancestor's versionCode and publish a GitHub pre-release. For an older
+  commit without the trigger, dispatch both workflows from main with the
+  existing dev tag as the version. They check out that exact commit.
 - **push tag** `v*`: the tag name is the version; the release is a pre-release
   by default and publishes split + universal APKs.
 - **workflow_dispatch**: `version` is optional and falls back to the selected

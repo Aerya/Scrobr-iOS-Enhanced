@@ -74,6 +74,9 @@ widgets also fall back to the public TMDB/TVDB URL if the proxy fails.
 
 ## Signing / release
 
+Development tags use `dev-<commit>` for both APKs and bundles. They keep the
+preceding numbered release’s versionCode and stay marked as pre-releases.
+
 See `README.md` and `.skills/release-apk/SKILL.md`. CI decodes
 `ANDROID_KEYSTORE_BASE64` into `android/app/release.keystore`, writes the ignored
 `android/key.properties`, and falls back to debug signing when the secret is

@@ -35,6 +35,13 @@ subsequent registrations keep the standard form.
 published there first, as a universal APK plus per-ABI APKs:
 [github.com/driftywinds/scrobr/releases](https://github.com/driftywinds/scrobr/releases).
 
+### Development builds
+
+GitHub pre-releases named `dev-<commit>` identify the exact code being tested.
+They reuse the latest numbered ancestor’s Android versionCode, so an updater
+that checks only that number may require a manual APK install. Choose the
+newer commit by release date. These builds do not advance the stable version.
+
 ### Google Play (closed testing, optional)
 
 Google Play is an **additional, optional** way to install Scrobr through a
