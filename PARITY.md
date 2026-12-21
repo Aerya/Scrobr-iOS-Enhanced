@@ -40,7 +40,7 @@ by source inspection.
 | History | General history, individual episodes and whole seasons | Show, season and list history views and marking watched through a chosen episode |
 | Explore and Home | Native filters, sorting and shortcuts | Dropped-title filter, web section order and visibility, grid/list preferences and one-click watch preference |
 | Spoilers | Hides comments explicitly marked as spoilers | Configure episode spoiler protection. Android does not apply these preferences to unwatched episode details |
-| Connections | Shows the requested device scope and supports approval and revocation | Configure skipping unmatched items on supported media connections |
+| Connections | Device approvals and optional skipping of unmatched titles on Plex, Jellyfin and Emby | Link new connections |
 
 ## Deliberate exclusions (per product direction)
 

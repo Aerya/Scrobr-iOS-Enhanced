@@ -1,5 +1,6 @@
 // French interface catalog. Keys are the original English messages.
 const frenchMessages = <String, String>{
+  "Skip unmatched titles": "Ignorer les titres sans correspondance",
   "Setup token": "Jeton de configuration",
   "Use the first-account token from your server log.":
       "Utilisez le jeton du premier compte indiqué dans le journal du serveur.",

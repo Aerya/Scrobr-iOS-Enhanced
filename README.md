@@ -114,6 +114,8 @@ link.
   weekdays, genres) and public profiles.
 - Calendar, progress, dropped, existing connection management (toggles,
   schedules, push/sync controls) and About.
+- In Connections, **Skip unmatched titles** leaves titles without a TMDB
+  match out of sync when Plex, Jellyfin or Emby offers the option.
 - Settings: preferences, API-key regeneration, password/email/2FA, connected
   apps with inline errors and retry for failed revocations, native ZIP data export/import, manage-on-web links for
   providers/integrations and an admin panel for settings, users, requests,
