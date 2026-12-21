@@ -15,10 +15,9 @@ and the main browsing, tracking, social and settings flows of the web UI.
 found no required app update for existing accounts. Upstream advises skipping
 [2.43.1](https://github.com/ellite/scrob/releases/tag/v2.43.1) due to a startup issue.
 
-On a **new server running Scrob 2.41.0 or later**, create the first account
-in Scrob's web UI with the setup token, then sign in to Scrobr. The Android
-registration form has no setup-token field. Subsequent registrations still
-depend on the server's registration policy.
+When a new server requests a setup token for its first administrator, enter
+the token from the server log in **Create an account**. Older servers and
+subsequent registrations keep the standard form.
 
 [Privacy policy](PRIVACY.md) · [GNU AGPL v3](LICENSE)
 

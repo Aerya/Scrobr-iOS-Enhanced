@@ -1,5 +1,8 @@
 // French interface catalog. Keys are the original English messages.
 const frenchMessages = <String, String>{
+  "Setup token": "Jeton de configuration",
+  "Use the first-account token from your server log.":
+      "Utilisez le jeton du premier compte indiqué dans le journal du serveur.",
   " · TEST": " · TEST",
   " · admin": " · admin",
   " · date fallback": " · date seule",

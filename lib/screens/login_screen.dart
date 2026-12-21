@@ -31,6 +31,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _apiKeyMode = false;
   String? _error;
   bool _registrationEnabled = false;
+  bool _setupRequired = false;
 
   bool _registrationChecked = false;
 
@@ -52,9 +53,14 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _checkRegistration() async {
     final app = ScrobScope.of(context);
     if (!app.hasServer) return;
+    final server = app.server;
     final result = await app.tryGet('/auth/registration-status');
-    if (!mounted) return;
-    setState(() => _registrationEnabled = asMap(result).b('enabled'));
+    if (!mounted || server != app.server) return;
+    final status = asMap(result);
+    setState(() {
+      _registrationEnabled = status.b('enabled');
+      _setupRequired = status.b('setup_token_required');
+    });
   }
 
   @override
@@ -265,6 +271,9 @@ class _LoginScreenState extends State<LoginScreen> {
     final email = TextEditingController();
     final username = TextEditingController();
     final password = TextEditingController();
+    final needsToken = _setupRequired;
+    final token = TextEditingController();
+    final server = app.server;
     final created = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -278,6 +287,22 @@ class _LoginScreenState extends State<LoginScreen> {
                 keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(labelText: tr("Email")),
               ),
+              if (needsToken) ...[
+                const SizedBox(height: 10),
+                TextField(
+                  controller: token,
+                  obscureText: true,
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  decoration: InputDecoration(
+                    labelText: tr("Setup token"),
+                    helperText: tr(
+                      "Use the first-account token from your server log.",
+                    ),
+                    helperMaxLines: 3,
+                  ),
+                ),
+              ],
               const SizedBox(height: 10),
               TextField(
                 controller: username,
@@ -304,7 +329,8 @@ class _LoginScreenState extends State<LoginScreen> {
         ],
       ),
     );
-    if (created != true) {
+    if (created != true || !mounted || server != app.server) {
+      token.dispose();
       email.dispose();
       username.dispose();
       password.dispose();
@@ -315,7 +341,10 @@ class _LoginScreenState extends State<LoginScreen> {
         'email': email.text.trim(),
         'username': username.text.trim(),
         'password': password.text,
+        if (needsToken) 'setup_token': token.text.trim(),
       });
+      if (!mounted) return;
+      await _checkRegistration();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -330,6 +359,7 @@ class _LoginScreenState extends State<LoginScreen> {
         setState(() => _error = e.message);
       }
     } finally {
+      token.dispose();
       email.dispose();
       username.dispose();
       password.dispose();

@@ -32,9 +32,9 @@ by source inspection.
 
 ## Scrob 2.41.0 through 2.43.2
 
-| Area | What Scrobr 1.13.7 supports | Web controls and Android limitations |
+| Area | Native support on main | Web controls and Android limitations |
 | --- | --- | --- |
-| First account | Sign in after setup and register additional accounts where permitted | Enter the setup token for the first administrator |
+| First account | Registration prompts for the setup token only when requested | Web setup remains available |
 | Calendar | Watchlisted shows can appear alongside followed titles and feed reminders | Android has no separate watchlist-origin label |
 | Lists | Refresh to see changes from automatic cleanup | Configure cleanup, include earlier watches or restore removals within seven days |
 | History | General history, individual episodes and whole seasons | Show, season and list history views and marking watched through a chosen episode |
