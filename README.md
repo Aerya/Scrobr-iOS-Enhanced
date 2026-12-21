@@ -83,6 +83,7 @@ link.
 - Discover: trending, now playing / on air, upcoming / new episodes, top rated,
   for you, hidden gems and streaming rows for movies and shows. Rows load
   independently. Opening the other tab starts its requests on demand.
+  See all reuses the first page for Trending and Top Rated for up to five minutes.
 - Follow movies and shows into a private "Following · Calendar" list.
   Followed shows/movies are merged into the Calendar without being collected,
   and the calendar window can be set from 7 to 90 days.
