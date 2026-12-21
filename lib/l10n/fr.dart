@@ -446,6 +446,9 @@ const frenchMessages = <String, String>{
       "Masquer les titres vus dans les ajouts récents",
   "High": "Élevée",
   "History": "Historique",
+  "History · {0}": "Historique · {0}",
+  "Filtered history requires Scrob 2.41 or later.":
+      "L’historique filtré nécessite Scrob 2.41 ou une version ultérieure.",
   "Home": "Accueil",
   "Home shortcuts": "Raccourcis de l’accueil",
   "Homepage": "Site web",

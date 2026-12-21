@@ -5,6 +5,7 @@ import '../core/allo_typography.dart';
 import '../core/app_state.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
+import '../core/history_scope.dart';
 import '../core/nav.dart';
 import '../core/season_collect.dart';
 import '../core/theme.dart';
@@ -13,6 +14,7 @@ import '../widgets/comments.dart';
 import '../widgets/common.dart';
 import '../widgets/trakt_comments.dart';
 import 'episode_screen.dart';
+import 'history_screen.dart';
 
 class SeasonScreen extends StatefulWidget {
   const SeasonScreen({
@@ -353,6 +355,18 @@ class _SeasonScreenState extends State<SeasonScreen> {
             onSelected: (value) {
               final season = _cached ?? const <String, dynamic>{};
               switch (value) {
+                case 'history':
+                  openScopedHistory(
+                    context,
+                    HistoryScope.show(
+                      widget.showTmdbId,
+                      [
+                        if (widget.showTitle != null) widget.showTitle!,
+                        tr("Season {0}", [widget.seasonNumber]),
+                      ].join(' · '),
+                      season: widget.seasonNumber,
+                    ),
+                  );
                 case 'unwatch':
                   _unwatchSeason();
                 case 'collect':
@@ -364,6 +378,10 @@ class _SeasonScreenState extends State<SeasonScreen> {
             itemBuilder: (_) {
               final inLibrary = _cached?.b('season_in_library') ?? false;
               return [
+                PopupMenuItem(
+                  value: 'history',
+                  child: Text(tr("Watch history")),
+                ),
                 PopupMenuItem(value: 'rate', child: Text(tr("Rate season"))),
                 PopupMenuItem(
                   value: 'collect',

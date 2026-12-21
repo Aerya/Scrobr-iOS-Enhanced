@@ -115,6 +115,8 @@ link.
 - Request movies and TV shows from their detail pages when requests are
   enabled on the Scrob server; the page refreshes after a successful request.
 - Watch history with date grouping, filters, per-entry delete and unwatch.
+  On Scrob 2.41+, open Watch history from show and season menus or the
+  history button on a list to search just that selection.
 - Lists (watchlist, private/friends/public), create/edit/delete, per-list
   sorting and add/remove toggles with membership checks.
 - Profiles with follow/unfollow, top rated and recently watched rows with

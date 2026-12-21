@@ -6,6 +6,7 @@ import '../core/allo_typography.dart';
 import '../core/app_state.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
+import '../core/history_scope.dart';
 import '../core/nav.dart';
 import '../core/theme.dart';
 import '../l10n/strings.dart';
@@ -14,6 +15,7 @@ import '../widgets/common.dart';
 import '../widgets/detail_header.dart';
 import '../widgets/trakt_comments.dart';
 import 'season_screen.dart';
+import 'history_screen.dart';
 
 class ShowScreen extends StatefulWidget {
   const ShowScreen({super.key, required this.tmdbId});
@@ -301,8 +303,19 @@ class _ShowBody extends StatelessWidget {
               },
             ),
             PopupMenuButton<String>(
-              onSelected: (value) => _menu(context, value, show),
+              onSelected: (value) {
+                if (value == 'history' && showId != null) {
+                  openScopedHistory(context, HistoryScope.show(showId, title));
+                  return;
+                }
+                _menu(context, value, show);
+              },
               itemBuilder: (_) => [
+                if (showId != null)
+                  PopupMenuItem(
+                    value: 'history',
+                    child: Text(tr("Watch history")),
+                  ),
                 PopupMenuItem(
                   value: 'order',
                   child: Text(
