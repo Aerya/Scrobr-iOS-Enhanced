@@ -289,6 +289,54 @@ class _SettingsScreenState extends State<SettingsScreen>
     }
   }
 
+  Future<void> _editSpoilers(Map<String, dynamic> settings) async {
+    final fields = {
+      'titles': tr("Episode titles"),
+      'overviews': tr("Episode overviews"),
+      'images': tr("Episode images"),
+      'ratings': tr("Episode ratings"),
+      'runtime': tr("Episode runtime"),
+      'comments': tr("Episode comments"),
+    };
+    final hidden = {
+      for (final key in fields.keys)
+        key: asMap(settings['spoiler_protection']).b(key),
+    };
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          scrollable: true,
+          title: Text(tr("Hide for unwatched episodes")),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final field in fields.entries)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(field.value),
+                  value: hidden[field.key],
+                  onChanged: (value) =>
+                      refresh(() => hidden[field.key] = value == true),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(tr("Cancel")),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(tr("Save")),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (mounted && save == true) await _set('spoiler_protection', hidden);
+  }
+
   Future<void> _changePassword() async {
     final app = ScrobScope.of(context);
     final current = TextEditingController();
@@ -1210,6 +1258,13 @@ class _SettingsScreenState extends State<SettingsScreen>
                 ),
                 _Section(tr("Preferences")),
                 _tvmazeDiscoveryTile(app),
+                if (settings.containsKey('spoiler_protection'))
+                  ListTile(
+                    title: Text(tr("Spoiler protection")),
+                    subtitle: Text(tr("Hide for unwatched episodes")),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _editSpoilers(settings),
+                  ),
                 SwitchListTile(
                   title: Text(tr("Blur explicit artwork")),
                   value: settings.b('blur_explicit'),
@@ -1225,6 +1280,17 @@ class _SettingsScreenState extends State<SettingsScreen>
                   value: settings.b('rate_prompt_movies'),
                   onChanged: (v) => _set('rate_prompt_movies', v),
                 ),
+                if (settings['one_click_watched'] is bool)
+                  SwitchListTile(
+                    title: Text(tr("One-click watched")),
+                    subtitle: Text(
+                      tr(
+                        "Skip the watch history sheet for a first play on movie and episode pages.",
+                      ),
+                    ),
+                    value: settings.b('one_click_watched'),
+                    onChanged: (v) => _set('one_click_watched', v),
+                  ),
                 SwitchListTile(
                   title: Text(tr("Prompt to rate episodes after watching")),
                   value: settings.b('rate_prompt_episodes'),

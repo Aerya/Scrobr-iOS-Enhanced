@@ -93,6 +93,7 @@ link.
   Followed shows/movies are merged into the Calendar without being collected,
   and the calendar window can be set from 7 to 90 days.
   Reminders distinguish episodes with matching TMDB and TVDB numbers.
+  A From watchlist label identifies shows added by the server watchlist.
   Titles without IDs retain accented and non-Latin letters when merged.
 - Explore screen for movies/shows: popular, top rated and trending categories
   with genre, year, rating, watch-state and list filters. Accounts with Scrob
@@ -105,6 +106,8 @@ link.
   with cast, crew, recommendations, release dates and where-to-watch.
 - Trending trailer row on Discover.
 - Screen readers can expand and collapse grouped episodes in watch history.
+- On servers offering spoiler protection, choose which unwatched episode
+  details to hide in Settings. Reveal them temporarily on the episode page.
 - Screen readers can open or select media cards, hear ratings and watched
   status, and use the available long-press and Mark watched actions.
 - The Mark watched shortcut on posters has a 48 × 48 logical pixel tap target.
@@ -115,6 +118,14 @@ link.
 - Request movies and TV shows from their detail pages when requests are
   enabled on the Scrob server; the page refreshes after a successful request.
 - Watch history with date grouping, filters, per-entry delete and unwatch.
+  On Scrob 2.41+, open Watch history from show and season menus or the
+  history button on a list to search just that selection.
+  From a regular episode, confirm **Mark watched through this episode** to
+  log only unwatched episodes in that season with a confirmed air date up
+  to today. Retrying checks the latest watch state before continuing.
+- On servers with One-click watched, movie and episode pages let you review
+  plays, log a rewatch or choose a date and time in the app's time zone.
+  Turn on One-click watched to log a first play immediately.
 - Lists (watchlist, private/friends/public), create/edit/delete, per-list
   sorting and add/remove toggles with membership checks.
 - Profiles with follow/unfollow, top rated and recently watched rows with

@@ -360,6 +360,7 @@ const frenchMessages = <String, String>{
   "Drop show": "Abandonner la série",
   "Only dropped": "Titres abandonnés uniquement",
   "Exclude dropped": "Exclure les titres abandonnés",
+  "From watchlist": "Liste à voir",
   "Dropped": "Abandonnés",
   "Edit": "Modifier",
   "Edit comment": "Modifier le commentaire",
@@ -446,6 +447,17 @@ const frenchMessages = <String, String>{
       "Masquer les titres vus dans les ajouts récents",
   "High": "Élevée",
   "History": "Historique",
+  "History · {0}": "Historique · {0}",
+  "Mark watched through this episode": "Marquer comme vus jusqu’à cet épisode",
+  "Mark watched through this episode?":
+      "Marquer comme vus jusqu’à cet épisode ?",
+  "Mark unwatched episodes in season {0} through episode {1}, including this one. Only episodes with confirmed air dates through today will be added.": "Marquer comme vus les épisodes non vus de la saison {0} jusqu’à l’épisode {1} inclus. Seuls les épisodes dont la diffusion est confirmée au plus tard aujourd’hui seront ajoutés.",
+  "Marked {0} of {1} episodes. Try again to continue. {2}":
+      "{0} épisodes sur {1} marqués comme vus. Réessayez pour continuer. {2}",
+  "No unwatched episodes with a confirmed air date through today.": "Aucun épisode non vu avec une diffusion confirmée au plus tard aujourd’hui.",
+  "Marked {0} episodes watched": "{0} épisodes marqués comme vus",
+  "Filtered history requires Scrob 2.41 or later.":
+      "L’historique filtré nécessite Scrob 2.41 ou une version ultérieure.",
   "Home": "Accueil",
   "Home shortcuts": "Raccourcis de l’accueil",
   "Homepage": "Site web",
@@ -874,6 +886,15 @@ const frenchMessages = <String, String>{
   "Sort: {0}": "Tri : {0}",
   "Specials": "Épisodes spéciaux",
   "Spoiler — tap to reveal": "Spoiler — toucher pour afficher",
+  "Episode titles": "Titres des épisodes",
+  "Episode overviews": "Résumés des épisodes",
+  "Episode images": "Images des épisodes",
+  "Episode ratings": "Notes des épisodes",
+  "Episode runtime": "Durée des épisodes",
+  "Hide for unwatched episodes": "Masquer pour les épisodes non vus",
+  "Spoiler protection": "Protection contre les spoilers",
+  "Reveal spoilers": "Afficher les spoilers",
+  "Hide spoilers": "Masquer les spoilers",
   "Start a show and its next episode will appear here.":
       "Commencez une série et son prochain épisode apparaîtra ici.",
   "Start a show and its progress will appear here.":
@@ -1025,6 +1046,16 @@ const frenchMessages = <String, String>{
   "Watch an episode and the next one will appear here.":
       "Regardez un épisode et le suivant apparaîtra ici.",
   "Watch history": "Historique de visionnage",
+  "One-click watched": "Vu en un clic",
+  "Skip the watch history sheet for a first play on movie and episode pages.": "Ignorer l’historique lors du premier visionnage depuis la fiche d’un film ou d’un épisode.",
+  "Could not load plays": "Impossible de charger les visionnages",
+  "No plays yet": "Aucun visionnage",
+  "Add a rewatch now": "Ajouter un revisionnage maintenant",
+  "Watched now": "Vu maintenant",
+  "Choose watch date and time": "Choisir la date et l’heure du visionnage",
+  "Remove all plays for this title?":
+      "Supprimer tous les visionnages de ce titre ?",
+  "Choose a time in the past": "Choisissez une heure passée",
   "Watch progress": "Progression de visionnage",
   "Watch sync error: {0}": "Erreur de synchronisation des visionnages : {0}",
   "Watch sync failed — retrying":

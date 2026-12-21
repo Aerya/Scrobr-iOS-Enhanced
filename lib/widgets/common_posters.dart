@@ -185,14 +185,17 @@ class MediaCard extends StatelessWidget {
     final type = item.s('type');
     final isEpisode = type == 'episode';
     final isPerson = type == 'person';
-    final posterPath = posterPathFor(item);
+    final watched = item.b('watched') || (item.d('play_count') ?? 0) > 0;
+    final display = isEpisode
+        ? EpisodeSpoilers(app.settings, watched: watched).visible(item)
+        : item;
+    final posterPath = posterPathFor(display);
     final url = app.imageUrl(posterPath, size: 'w342');
-    final rawTitle = item.s('title') ?? item.s('name') ?? '';
+    final rawTitle = display.s('title') ?? display.s('name') ?? '';
     final showTitle = item.s('show_title') ?? '';
     final title = isEpisode && showTitle.isNotEmpty ? showTitle : rawTitle;
     final year = yearOf(item.s('release_date') ?? item.s('first_air_date'));
-    final rating = item.d('tmdb_rating');
-    final watched = item.b('watched') || (item.d('play_count') ?? 0) > 0;
+    final rating = display.d('tmdb_rating');
 
     String subtitle = '';
     if (isEpisode) {
