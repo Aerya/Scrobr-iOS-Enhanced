@@ -83,6 +83,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           if (_filters.year != null) 'year': [_filters.year!],
           if (_filters.minRating != null) 'min_rating': _filters.minRating,
           if (_filters.watch != null) 'watch': [_filters.watch!],
+          if (_filters.dropped != null) 'dropped': [_filters.dropped!],
           if (_filters.inList != null) 'in_list': [_filters.inList!],
           if (_filters.myRating != null) 'my_rating': [_filters.myRating!],
         }, exploreCacheTtl),
@@ -310,6 +311,7 @@ class _ExploreFilters {
     this.year,
     this.minRating,
     this.watch,
+    this.dropped,
     this.inList,
     this.myRating,
   });
@@ -318,6 +320,7 @@ class _ExploreFilters {
   final int? year;
   final double? minRating;
   final String? watch;
+  final String? dropped;
   final String? inList;
   final int? myRating;
 
@@ -326,6 +329,7 @@ class _ExploreFilters {
       (year == null ? 0 : 1) +
       (minRating == null ? 0 : 1) +
       (watch == null ? 0 : 1) +
+      (dropped == null ? 0 : 1) +
       (inList == null ? 0 : 1) +
       (myRating == null ? 0 : 1);
 
@@ -333,6 +337,8 @@ class _ExploreFilters {
     final parts = <String>[];
     if (watch != null)
       parts.add(watch == 'watched' ? tr("Watched") : tr("Unwatched"));
+    if (dropped != null)
+      parts.add(dropped == 'in' ? tr("Only dropped") : tr("Exclude dropped"));
     if (inList != null)
       parts.add(inList == 'in' ? tr("In a list") : tr("Not in a list"));
     if (myRating != null) parts.add(tr("My rating {0}", [myRating]));
@@ -358,6 +364,7 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
   late Set<String> _genres = {...widget.initial.genres};
   late int? _year = widget.initial.year;
   late double? _minRating = widget.initial.minRating;
+  late String? _dropped = widget.initial.dropped;
   late String? _watch = widget.initial.watch;
   late String? _inList = widget.initial.inList;
   late int? _myRating = widget.initial.myRating;
@@ -401,6 +408,7 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
                     _year = null;
                     _minRating = null;
                     _watch = null;
+                    _dropped = null;
                     _inList = null;
                     _myRating = null;
                     _yearController.clear();
@@ -503,6 +511,30 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
               ],
             ),
             const SizedBox(height: 12),
+            // The dropped filter and view modes shipped together in Scrob 2.41.
+            if (ScrobScope.of(context).settings?.containsKey('view_modes') ==
+                true) ...[
+              Text(
+                tr("Dropped"),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final option in <String?, String>{
+                    null: tr("Any"),
+                    'in': tr("Only dropped"),
+                    'out': tr("Exclude dropped"),
+                  }.entries)
+                    ChoiceChip(
+                      label: Text(option.value),
+                      selected: _dropped == option.key,
+                      onSelected: (_) => setState(() => _dropped = option.key),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
             Text(tr("Genres"), style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             Wrap(
@@ -528,6 +560,7 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
                     year: _year,
                     minRating: _minRating,
                     watch: _watch,
+                    dropped: _dropped,
                     inList: _inList,
                     myRating: _myRating,
                   ),

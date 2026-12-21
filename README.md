@@ -95,7 +95,8 @@ link.
   Reminders distinguish episodes with matching TMDB and TVDB numbers.
   Titles without IDs retain accented and non-Latin letters when merged.
 - Explore screen for movies/shows: popular, top rated and trending categories
-  with genre, year, rating, watch-state and list filters.
+  with genre, year, rating, watch-state and list filters. Accounts with Scrob
+  2.41 view preferences can also include only dropped titles or exclude them.
 - Optional Library tab (off by default; enable in Settings) for movies and shows
   with sort, watched/rating/list/year/genre filters, saved presets and infinite
   scrolling.

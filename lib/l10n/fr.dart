@@ -358,6 +358,8 @@ const frenchMessages = <String, String>{
   "Drama": "Drame",
   "Drop movie": "Abandonner le film",
   "Drop show": "Abandonner la série",
+  "Only dropped": "Titres abandonnés uniquement",
+  "Exclude dropped": "Exclure les titres abandonnés",
   "Dropped": "Abandonnés",
   "Edit": "Modifier",
   "Edit comment": "Modifier le commentaire",
