@@ -117,6 +117,9 @@ link.
 - Watch history with date grouping, filters, per-entry delete and unwatch.
   On Scrob 2.41+, open Watch history from show and season menus or the
   history button on a list to search just that selection.
+  From a regular episode, confirm **Mark watched through this episode** to
+  log only unwatched episodes in that season with a confirmed air date up
+  to today. Retrying checks the latest watch state before continuing.
 - Lists (watchlist, private/friends/public), create/edit/delete, per-list
   sorting and add/remove toggles with membership checks.
 - Profiles with follow/unfollow, top rated and recently watched rows with

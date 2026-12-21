@@ -447,6 +447,14 @@ const frenchMessages = <String, String>{
   "High": "Élevée",
   "History": "Historique",
   "History · {0}": "Historique · {0}",
+  "Mark watched through this episode": "Marquer comme vus jusqu’à cet épisode",
+  "Mark watched through this episode?":
+      "Marquer comme vus jusqu’à cet épisode ?",
+  "Mark unwatched episodes in season {0} through episode {1}, including this one. Only episodes with confirmed air dates through today will be added.": "Marquer comme vus les épisodes non vus de la saison {0} jusqu’à l’épisode {1} inclus. Seuls les épisodes dont la diffusion est confirmée au plus tard aujourd’hui seront ajoutés.",
+  "Marked {0} of {1} episodes. Try again to continue. {2}":
+      "{0} épisodes sur {1} marqués comme vus. Réessayez pour continuer. {2}",
+  "No unwatched episodes with a confirmed air date through today.": "Aucun épisode non vu avec une diffusion confirmée au plus tard aujourd’hui.",
+  "Marked {0} episodes watched": "{0} épisodes marqués comme vus",
   "Filtered history requires Scrob 2.41 or later.":
       "L’historique filtré nécessite Scrob 2.41 ou une version ultérieure.",
   "Home": "Accueil",

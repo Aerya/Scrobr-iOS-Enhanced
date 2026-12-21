@@ -37,7 +37,8 @@ by source inspection.
 | First account | Registration prompts for the setup token only when requested | Web setup remains available |
 | Calendar | Watchlisted shows can appear alongside followed titles and feed reminders | Android has no separate watchlist-origin label |
 | Lists | Refresh to see changes from automatic cleanup | Configure cleanup, include earlier watches or restore removals within seven days |
-| History | General history, individual episodes, whole seasons and scoped history for shows, seasons and lists on 2.41+ | Marking watched through a chosen episode |
+| History | General history, individual episodes, whole seasons and scoped history for shows, seasons and lists on 2.41+ | Scoped history requires server support |
+| Mark watched through an episode | Confirms the cutoff and uses individual episode writes, including on older servers | Regular seasons only. Episodes without confirmed air dates are skipped |
 | Explore and Home | Dropped-title filters, section order and visibility, Next Up actions and grid/list preferences | One-click watch preference |
 | Spoilers | Hides comments explicitly marked as spoilers | Configure episode spoiler protection. Android does not apply these preferences to unwatched episode details |
 | Connections | Device approvals and optional skipping of unmatched titles on Plex, Jellyfin and Emby | Link new connections |
