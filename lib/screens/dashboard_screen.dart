@@ -7,6 +7,7 @@ import '../core/dashboard.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
 import '../core/nav.dart';
+import '../core/watch_sync.dart';
 import '../l10n/strings.dart';
 import '../widgets/common.dart';
 import 'browse_screen.dart';
@@ -112,6 +113,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         subtitle: Text(tr("No results")),
                         onTap: open,
                       );
+                    if (key == 'next_up') {
+                      return Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+                            child: SectionHeader(title: title, onSeeAll: open),
+                          ),
+                          _EpisodeHero(
+                            item: {...items.first, 'type': 'episode'},
+                            reload: () => setState(() => _rows.remove(key)),
+                          ),
+                          if (items.length > 1)
+                            SizedBox(
+                              height: 252,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                itemCount: items.length - 1,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(width: 10),
+                                itemBuilder: (context, i) =>
+                                    MediaCard(item: items[i + 1]),
+                              ),
+                            ),
+                        ],
+                      );
+                    }
                     return MediaRow(
                       title: title,
                       items: items.take(12).toList(),
@@ -191,6 +221,102 @@ class _LayoutEditorState extends State<_LayoutEditor> {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+class _EpisodeHero extends StatefulWidget {
+  const _EpisodeHero({required this.item, required this.reload});
+  final Map<String, dynamic> item;
+  final VoidCallback reload;
+  @override
+  State<_EpisodeHero> createState() => _EpisodeHeroState();
+}
+
+class _EpisodeHeroState extends State<_EpisodeHero> {
+  bool _busy = false;
+  Future<void> _run(Future<bool> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final changed = await action();
+      if (changed && mounted) widget.reload();
+    } catch (e) {
+      if (mounted) showSnack(context, friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    final app = ScrobScope.of(context);
+    final collection = episodeCollectionRequest(item);
+    final collected = item.b('in_library');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      child: Row(
+        children: [
+          MediaCard(item: item, width: 100),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextButton.icon(
+                  icon: const Icon(Icons.check_circle_outline),
+                  label: Text(tr("Mark watched")),
+                  onPressed: _busy || watchBodyFor(item) == null
+                      ? null
+                      : () => _run(
+                          () => toggleWatched(
+                            context,
+                            item,
+                            target: true,
+                            promptRating: false,
+                          ),
+                        ),
+                ),
+                TextButton.icon(
+                  icon: const Icon(Icons.playlist_add),
+                  label: Text(tr("Add to list")),
+                  onPressed: _busy || item.i('show_tmdb_id') == null
+                      ? null
+                      : () => _run(() => addToListDialog(context, item)),
+                ),
+                TextButton.icon(
+                  icon: Icon(
+                    collected
+                        ? Icons.remove_circle_outline
+                        : Icons.add_circle_outline,
+                  ),
+                  label: Text(
+                    collected ? tr("Uncollect episode") : tr("Collect"),
+                  ),
+                  onPressed: _busy || collection == null
+                      ? null
+                      : () => _run(() async {
+                          if (collected) {
+                            await app.delete('/media/collect', collection);
+                          } else {
+                            await app.post('/media/collect', collection);
+                          }
+                          if (context.mounted)
+                            showSnack(
+                              context,
+                              collected
+                                  ? tr("Removed from library")
+                                  : tr("Added to library"),
+                            );
+                          return true;
+                        }),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

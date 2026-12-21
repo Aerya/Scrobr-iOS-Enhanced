@@ -973,6 +973,7 @@ const frenchMessages = <String, String>{
   "Two-factor authentication": "Authentification à deux facteurs",
   "Type {0} to continue": "Saisissez {0} pour continuer",
   "UP NEXT": "À SUIVRE",
+  "Uncollect episode": "Retirer l’épisode de la collection",
   "Uncollect season": "Retirer la saison de la collection",
   "Undo": "Annuler",
   "Undo failed: {0}": "Échec de l’annulation : {0}",

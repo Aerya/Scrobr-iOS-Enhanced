@@ -11,7 +11,7 @@ by source inspection.
 | Web area | Android |
 | --- | --- |
 | `/login`, `/register`, `/forgot-password` | First-run server URL verification, password login with localized show/hide controls and visible checkbox feedback, TOTP/backup-code challenge, registration, reset email; `AutofillGroup` hints |
-| `/` dashboard | Swipeable Shows/Movies Home, Next Up with optimistic next-episode advancement, watch queue, per-tab sorting, custom shortcuts, optional Dashboard with synced section order and visibility |
+| `/` dashboard | Swipeable Shows/Movies Home, Next Up with optimistic next-episode advancement, watch queue, per-tab sorting, custom shortcuts, optional Dashboard with synced section order and visibility and Next Up hero actions |
 | `/discover`, `/movies`, `/shows` | Progressive Discover rows with cached first pages and native Explore with Popular/Top Rated/Trending plus genre, year, rating, watch, list and my-rating filters |
 | `/search` | Movies, shows, people |
 | `/trending/movies`, `/trending/shows` | Native browse pages |

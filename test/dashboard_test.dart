@@ -2,6 +2,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:scrobr/core/dashboard.dart';
 
 void main() {
+  test('hero collection targets the episode rather than its series', () {
+    const episode = {
+      'show_tmdb_id': 44,
+      'tmdb_id': 23,
+      'season_number': 1,
+      'episode_number': 4,
+    };
+    expect(episodeCollectionRequest(episode), {
+      'media_type': 'episode',
+      'series_tmdb_id': 44,
+      'tmdb_id': 23,
+      'season_number': 1,
+      'episode_number': 4,
+    });
+    expect(episodeCollectionRequest({'id': 5}), {
+      'media_type': 'episode',
+      'media_id': 5,
+    });
+    expect(episodeCollectionRequest({'id': 5, 'in_library': true}), {
+      'media_type': 'episode',
+      'id': 5,
+    });
+    expect(episodeCollectionRequest({'tmdb_id': 23}), isNull);
+  });
   test('legacy and API key sessions do not offer new settings', () {
     for (final settings in [null, <String, dynamic>{}]) {
       expect(

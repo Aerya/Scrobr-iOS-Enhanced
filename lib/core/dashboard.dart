@@ -1,3 +1,5 @@
+import 'format.dart';
+
 const dashboardSections = {
   'next_up': 'Next Up',
   'continue_watching': 'Continue Watching',
@@ -37,3 +39,26 @@ List<Map<String, Object>> dashboardPayload(Map<String, bool> layout) => [
   for (final entry in layout.entries)
     {'key': entry.key, 'visible': entry.value},
 ];
+
+/// Collection and removal use different names for the local media identifier.
+Map<String, dynamic>? episodeCollectionRequest(Map<String, dynamic> item) {
+  final remove = item.b('in_library');
+  final id = item.i('id');
+  final tmdb = item.i('tmdb_id');
+  final show = item.i('show_tmdb_id') ?? item.i('series_tmdb_id');
+  final season = item.i('season_number');
+  final episode = item.i('episode_number');
+  if (id == null &&
+      (tmdb == null ||
+          (!remove && (show == null || season == null || episode == null))))
+    return null;
+  return {
+    'media_type': 'episode',
+    if (id != null) (remove ? 'id' : 'media_id'): id else 'tmdb_id': tmdb,
+    if (!remove && id == null) ...{
+      'series_tmdb_id': show,
+      'season_number': season,
+      'episode_number': episode,
+    },
+  };
+}
