@@ -38,9 +38,15 @@ published there first, as a universal APK plus per-ABI APKs:
 ### Development builds
 
 GitHub pre-releases named `dev-<commit>` identify the exact code being tested.
-They reuse the latest numbered ancestor’s Android versionCode, so an updater
-that checks only that number may require a manual APK install. Choose the
-newer commit by release date. These builds do not advance the stable version.
+To follow them in Obtainium, enable **Include prereleases** for the GitHub
+source and use date sorting. Choose **Use release date as version** if the
+commit tags or a switch back to a lower numbered release confuse version
+detection. Leave prereleases off for stable updates only.
+
+All APKs and the bundle share an Android versionCode. New commits on main
+advance it, and a stable build also upgrades a dev build of the same commit.
+Rebuilding the same tag keeps the code unchanged. Automatic installation
+also depends on your Android permissions and Obtainium settings.
 
 ### Google Play (closed testing, optional)
 

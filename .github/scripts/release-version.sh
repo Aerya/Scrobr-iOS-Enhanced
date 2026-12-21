@@ -14,16 +14,27 @@ if [[ $raw =~ ^dev-([0-9a-f]{7,40})$ ]]; then
   git checkout --quiet --detach "$sha"
   version=$raw
   tag=$raw
-  base=$(git tag --merged HEAD --sort=-version:refname | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ && !found {print substr($0,2); found=1}')
-  if [[ -z $base ]]; then echo "No numbered ancestor release" >&2; exit 1; fi
+  stable=0
 elif [[ $raw =~ ^v?[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then
   version=${raw#v}
   tag=v$version
-  base=${version%%-*}
+  stable=0
+  if [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then stable=1; fi
 else
   echo "Expected dev-<commit> or a numbered version" >&2
   exit 1
 fi
-IFS=. read -r major minor patch <<< "$base"
-build_number=$((10#$major * 10000 + 10#$minor * 100 + 10#$patch))
+# Each descendant adds at least one reachable commit, even across merges.
+# Reserve the odd code for a stable build of the same source. The offset
+# clears legacy release codes, including Flutter's per-ABI increments.
+if [[ $(git rev-parse --is-shallow-repository) != false ]]; then
+  echo "Version codes require full history" >&2
+  exit 1
+fi
+count=$(git rev-list --count HEAD)
+build_number=$((100000 + 2 * count + stable))
+if (( build_number > 2100000000 )); then
+  echo "Android version code limit exceeded" >&2
+  exit 1
+fi
 printf 'tag=%s\nversion=%s\nbuild_number=%s\n' "$tag" "$version" "$build_number" >> "$GITHUB_OUTPUT"

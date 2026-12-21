@@ -17,6 +17,8 @@ jobs:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -37,26 +39,9 @@ jobs:
       - name: Resolve version
         id: version
         shell: bash
-        run: |
-          set -euo pipefail
-          raw="${{ inputs.version }}"
-          if [ -z "$raw" ]; then
-            if [ "${{ github.ref_type }}" = "tag" ]; then
-              raw="${{ github.ref_name }}"
-            else
-              raw="0.0.0"
-            fi
-          fi
-          version="${raw#v}"
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Invalid version '$raw' (expected a tag like v1.2.3)"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          IFS='.' read -r major minor patch <<< "${version%%-*}"
-          build_number=$((10#$major * 10000 + 10#$minor * 100 + 10#$patch))
-          echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
-          echo "Building Scrobr $version"
+        env:
+          RELEASE_INPUT: ${{ inputs.version }}
+        run: bash .github/scripts/release-version.sh "$RELEASE_INPUT"
 
       - name: Install dependencies
         run: flutter pub get
@@ -101,8 +86,8 @@ jobs:
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           token: ${{ secrets.RELEASE_TOKEN || github.token }}
-          tag_name: v${{ steps.version.outputs.version }}
-          name: Scrobr v${{ steps.version.outputs.version }}
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Scrobr ${{ steps.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
           files: scrobr-${{ steps.version.outputs.version }}-universal.apk
           generate_release_notes: true
