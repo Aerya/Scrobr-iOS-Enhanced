@@ -73,6 +73,8 @@ link.
 - First launch asks for your own Scrob server URL and verifies it before saving.
   Password login with localized show/hide controls, TOTP/backup-code challenge, "stay logged in" with tap feedback, registration
   and API-key sign-in.
+- On supported servers, open Home → More → Dashboard to see your web section
+  layout. Use Home sections to reorder or hide rows. Discover opens on demand.
 - Home: swipeable Shows | Movies tabs, per-tab sorting (last watched, recently
   added, title, TMDB rating, my rating, year and random), and a customisable
   quick-shortcut row.
