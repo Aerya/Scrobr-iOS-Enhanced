@@ -99,6 +99,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.text(tr('Shows')).first);
+      await tester.pumpAndSettle();
       expect(state.query?['genre'], ['Drama']);
       expect(state.query?['status'], 'Returning Series');
       expect(state.query?['original_language'], 'ko');

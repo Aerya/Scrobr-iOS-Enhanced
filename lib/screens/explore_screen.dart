@@ -2,13 +2,16 @@ import 'package:material_ui/material_ui.dart' hide Text;
 
 import '../core/allo_typography.dart';
 import '../core/app_state.dart';
+import '../core/dashboard.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
 import '../core/genres.dart';
+import '../core/nav.dart';
 import '../core/theme.dart';
 import '../core/timing.dart';
 import '../l10n/strings.dart';
 import '../widgets/common.dart';
+import '../widgets/view_mode_button.dart';
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key, this.initialType = 'movie'});
@@ -80,6 +83,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           if (_filters.year != null) 'year': [_filters.year!],
           if (_filters.minRating != null) 'min_rating': _filters.minRating,
           if (_filters.watch != null) 'watch': [_filters.watch!],
+          if (_filters.dropped != null) 'dropped': [_filters.dropped!],
           if (_filters.inList != null) 'in_list': [_filters.inList!],
           if (_filters.myRating != null) 'my_rating': [_filters.myRating!],
         }, exploreCacheTtl),
@@ -134,6 +138,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       appBar: AppBar(
         title: Text(tr("Explore")),
         actions: [
+          ViewModeButton(_type == 'movie' ? 'movies' : 'shows'),
           IconButton(
             tooltip: tr("Explore filters"),
             onPressed: _openFilters,
@@ -234,34 +239,68 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
     return RefreshIndicator(
       onRefresh: () => _load(reset: true),
-      child: GridView.builder(
-        controller: _scroll,
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 150,
-          mainAxisSpacing: 16,
-          crossAxisSpacing: 10,
-          childAspectRatio: 0.50,
-        ),
-        itemCount: _items.length + (_loading ? 1 : 0),
-        itemBuilder: (context, index) {
-          if (index >= _items.length) {
-            return const Center(
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
+      child:
+          listViewFor(
+            ScrobScope.of(context).settings,
+            _type == 'movie' ? 'movies' : 'shows',
+          )
+          ? ListView.builder(
+              controller: _scroll,
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: _items.length + (_loading ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (index >= _items.length)
+                  return const Center(child: CircularProgressIndicator());
+                final item = _items[index];
+                final title = item.s('title') ?? item.s('name') ?? '';
+                final poster = ScrobScope.of(context)
+                    .imageUrl(posterPathFor(item), size: 'w185');
+                return ListTile(
+                  leading: SizedBox(
+                    width: 36,
+                    height: 54,
+                    child: Poster(url: poster, title: title),
+                  ),
+                  title: Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    yearOf(item.s('release_date') ?? item.s('first_air_date')),
+                  ),
+                  onTap: () => openMedia(context, item),
+                );
+              },
+            )
+          : GridView.builder(
+              controller: _scroll,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 150,
+                mainAxisSpacing: 16,
+                crossAxisSpacing: 10,
+                childAspectRatio: 0.50,
               ),
-            );
-          }
-          final item = _items[index];
-          return LayoutBuilder(
-            builder: (context, constraints) =>
-                MediaCard(item: item, width: constraints.maxWidth),
-          );
-        },
-      ),
+              itemCount: _items.length + (_loading ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (index >= _items.length) {
+                  return const Center(
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  );
+                }
+                final item = _items[index];
+                return LayoutBuilder(
+                  builder: (context, constraints) =>
+                      MediaCard(item: item, width: constraints.maxWidth),
+                );
+              },
+            ),
     );
   }
 }
@@ -272,6 +311,7 @@ class _ExploreFilters {
     this.year,
     this.minRating,
     this.watch,
+    this.dropped,
     this.inList,
     this.myRating,
   });
@@ -280,6 +320,7 @@ class _ExploreFilters {
   final int? year;
   final double? minRating;
   final String? watch;
+  final String? dropped;
   final String? inList;
   final int? myRating;
 
@@ -288,6 +329,7 @@ class _ExploreFilters {
       (year == null ? 0 : 1) +
       (minRating == null ? 0 : 1) +
       (watch == null ? 0 : 1) +
+      (dropped == null ? 0 : 1) +
       (inList == null ? 0 : 1) +
       (myRating == null ? 0 : 1);
 
@@ -295,6 +337,8 @@ class _ExploreFilters {
     final parts = <String>[];
     if (watch != null)
       parts.add(watch == 'watched' ? tr("Watched") : tr("Unwatched"));
+    if (dropped != null)
+      parts.add(dropped == 'in' ? tr("Only dropped") : tr("Exclude dropped"));
     if (inList != null)
       parts.add(inList == 'in' ? tr("In a list") : tr("Not in a list"));
     if (myRating != null) parts.add(tr("My rating {0}", [myRating]));
@@ -320,6 +364,7 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
   late Set<String> _genres = {...widget.initial.genres};
   late int? _year = widget.initial.year;
   late double? _minRating = widget.initial.minRating;
+  late String? _dropped = widget.initial.dropped;
   late String? _watch = widget.initial.watch;
   late String? _inList = widget.initial.inList;
   late int? _myRating = widget.initial.myRating;
@@ -363,6 +408,7 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
                     _year = null;
                     _minRating = null;
                     _watch = null;
+                    _dropped = null;
                     _inList = null;
                     _myRating = null;
                     _yearController.clear();
@@ -465,6 +511,30 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
               ],
             ),
             const SizedBox(height: 12),
+            // The dropped filter and view modes shipped together in Scrob 2.41.
+            if (ScrobScope.of(context).settings?.containsKey('view_modes') ==
+                true) ...[
+              Text(
+                tr("Dropped"),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final option in <String?, String>{
+                    null: tr("Any"),
+                    'in': tr("Only dropped"),
+                    'out': tr("Exclude dropped"),
+                  }.entries)
+                    ChoiceChip(
+                      label: Text(option.value),
+                      selected: _dropped == option.key,
+                      onSelected: (_) => setState(() => _dropped = option.key),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
             Text(tr("Genres"), style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             Wrap(
@@ -490,6 +560,7 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
                     year: _year,
                     minRating: _minRating,
                     watch: _watch,
+                    dropped: _dropped,
                     inList: _inList,
                     myRating: _myRating,
                   ),

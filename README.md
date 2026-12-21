@@ -73,6 +73,11 @@ link.
 - First launch asks for your own Scrob server URL and verifies it before saving.
   Password login with localized show/hide controls, TOTP/backup-code challenge, "stay logged in" with tap feedback, registration
   and API-key sign-in.
+- On supported servers, open Home → More → Dashboard to see your web section
+  layout. Use Home sections to reorder or hide rows. Discover opens on demand.
+  The first Next Up episode offers watch, list and collection actions.
+- Toggle grid or list view independently in Next Up, Explore Movies and
+  Explore Shows on servers that expose view preferences.
 - Home: swipeable Shows | Movies tabs, per-tab sorting (last watched, recently
   added, title, TMDB rating, my rating, year and random), and a customisable
   quick-shortcut row.
@@ -81,14 +86,17 @@ link.
   marks flush after 5 seconds of inactivity. A sync icon shows pending, sending
   and last-batch state.
 - Discover: trending, now playing / on air, upcoming / new episodes, top rated,
-  for you, hidden gems and streaming rows for movies and shows.
+  for you, hidden gems and streaming rows for movies and shows. Rows load
+  independently. Opening the other tab starts its requests on demand.
+  See all reuses the first page for Trending and Top Rated for up to five minutes.
 - Follow movies and shows into a private "Following · Calendar" list.
   Followed shows/movies are merged into the Calendar without being collected,
   and the calendar window can be set from 7 to 90 days.
   Reminders distinguish episodes with matching TMDB and TVDB numbers.
   Titles without IDs retain accented and non-Latin letters when merged.
 - Explore screen for movies/shows: popular, top rated and trending categories
-  with genre, year, rating, watch-state and list filters.
+  with genre, year, rating, watch-state and list filters. Accounts with Scrob
+  2.41 view preferences can also include only dropped titles or exclude them.
 - Optional Library tab (off by default; enable in Settings) for movies and shows
   with sort, watched/rating/list/year/genre filters, saved presets and infinite
   scrolling.

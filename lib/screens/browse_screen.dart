@@ -5,6 +5,7 @@ import '../core/app_state.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
 import '../core/theme.dart';
+import '../core/timing.dart';
 import '../l10n/strings.dart';
 import '../widgets/common.dart';
 
@@ -95,9 +96,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
     super.dispose();
   }
 
-  Future<void> _load({bool reset = false}) async {
+  Future<void> _load({bool reset = false, bool refresh = false}) async {
     if (_loading) return;
-    if (!widget.singlePage && !reset && _page > _totalPages) return;
+    if (!reset && (widget.singlePage || _page > _totalPages)) return;
     setState(() {
       _loading = true;
       if (reset) {
@@ -123,8 +124,16 @@ class _BrowseScreenState extends State<BrowseScreen> {
         });
       } else {
         final query = <String, dynamic>{...widget.query};
-        if (!widget.singlePage) query['page'] = _page;
-        final data = asMap(await app.get(widget.path!, query));
+        // Discover uses the default first page with no query parameters.
+        final firstPage = !widget.singlePage && _page == 1 && query.isEmpty;
+        if (!widget.singlePage && !firstPage) query['page'] = _page;
+        final data = asMap(
+          await app.get(
+            widget.path!,
+            firstPage ? null : query,
+            firstPage ? (refresh ? Duration.zero : discoverCacheTtl) : null,
+          ),
+        );
         if (!mounted) return;
         setState(() {
           _items.addAll(data.maps('results'));
@@ -145,7 +154,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: RefreshIndicator(
-        onRefresh: () => _load(reset: true),
+        onRefresh: () => _load(reset: true, refresh: true),
         child: _buildBody(),
       ),
     );

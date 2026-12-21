@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart' hide Text;
@@ -26,87 +27,35 @@ class DiscoverScreen extends StatefulWidget {
 
 class _DiscoverScreenState extends State<DiscoverScreen> {
   String _type = 'movie';
-  bool _tvmazeDiscovery = false;
+  final _feeds = <String, _DiscoverData>{};
+  String? _account;
   Future<List<Map<String, dynamic>>>? _tvmazeFuture;
-  final Map<String, Future<_DiscoverData>> _futures = {};
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _futures.putIfAbsent(_type, () => _load(_type));
-    // Warm the other tab so switching Movies/Shows is instant, not a skeleton.
-    final other = _type == 'movie' ? 'series' : 'movie';
-    _futures.putIfAbsent(other, () => _load(other));
-  }
-
-  Future<_DiscoverData> _load(String type) async {
-    final app = ScrobScope.read(context);
-    final isMovie = type == 'movie';
-    const ttl = discoverCacheTtl;
-    final results = await Future.wait([
-      app.tryGet(
-        isMovie ? '/media/trending/movies' : '/media/trending/shows',
-        null,
-        ttl,
-      ),
-      app.tryGet(
-        isMovie ? '/media/now-playing' : '/media/on-air-this-week',
-        null,
-        ttl,
-      ),
-      app.tryGet(
-        isMovie ? '/media/upcoming' : '/media/new-episodes',
-        null,
-        ttl,
-      ),
-      app.tryGet(
-        isMovie ? '/media/top-rated-movies' : '/media/top-rated-shows',
-        null,
-        ttl,
-      ),
-      app.tryGet('/media/hidden-gems', {'type': type}, ttl),
-      app.tryGet('/media/for-you', null, ttl),
-      app.tryGet('/media/streaming', {'type': type}, ttl),
-      app.tryGet('/media/trending/trailers', null, ttl),
-      if (!isMovie)
-        app.tryGet('/media/tmdb/list', {
-          'type': 'series',
-          'category': 'popular',
-          'genre': ['Drama'],
-          'original_language': 'ko',
-          'status': 'Returning Series',
-          'page': 1,
-        }, ttl),
-    ]);
-    if (results.every((result) => result == null)) {
-      throw Exception(tr("Could not load discovery"));
+    final app = ScrobScope.of(context);
+    if (_account != app.currentAccountKey) {
+      _account = app.currentAccountKey;
+      for (final feed in _feeds.values) {
+        feed.dispose();
+      }
+      _feeds.clear();
+      _tvmazeFuture = null;
     }
-    return _DiscoverData(
-      trending: asMaps(asMap(results[0])['results']),
-      nowPlaying: asMaps(asMap(results[1])['results']),
-      upcoming: asMaps(asMap(results[2])['results']),
-      topRated: asMaps(asMap(results[3])['results']),
-      hiddenGems: asMaps(asMap(results[4])['results']),
-      forYou: asMaps(asMap(results[5])['results']),
-      streaming: asMaps(asMap(results[6])['results']),
-      trailers: asMaps(asMap(results[7])['results']),
-      kdramas: isMovie ? const [] : asMaps(asMap(results[8])['results']),
-    );
+    if (!app.tvmazeDiscovery) _tvmazeFuture = null;
   }
 
-  Future<void> _reload() async {
-    _tvmazeFuture = null;
-    final next = _load(_type);
-    setState(() => _futures[_type] = next);
-    await next;
+  @override
+  void dispose() {
+    for (final feed in _feeds.values) {
+      feed.dispose();
+    }
+    super.dispose();
   }
 
   void _setType(String value) {
-    if (value == _type) return;
-    setState(() {
-      _type = value;
-      _futures.putIfAbsent(value, () => _load(value));
-    });
+    if (value != _type) setState(() => _type = value);
   }
 
   Future<void> _pick() async {
@@ -185,33 +134,31 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   Widget _buildPage(String type) {
     final app = ScrobScope.of(context);
-    if (_tvmazeDiscovery != app.tvmazeDiscovery) {
-      _tvmazeDiscovery = app.tvmazeDiscovery;
-      _tvmazeFuture = null;
-      _futures.clear();
-    }
+    if (type != _type && !_feeds.containsKey(type))
+      return const DashboardSkeleton();
     final asianFuture = app.tvmazeDiscovery && type != 'movie'
         ? (_tvmazeFuture ??= TvmazeDiscovery(app).load())
         : null;
-    final future = _futures.putIfAbsent(type, () => _load(type));
-    return FutureBuilder<_DiscoverData>(
-      future: future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const DashboardSkeleton();
-        }
-        if (snapshot.hasError) {
+    final data = _feeds.putIfAbsent(type, () {
+      final feed = _DiscoverData();
+      unawaited(feed.load(app, type));
+      return feed;
+    });
+    Future<void> reload() async {
+      if (type == 'series') setState(() => _tvmazeFuture = null);
+      await data.load(app, type, refresh: true);
+    }
+
+    return ListenableBuilder(
+      listenable: data,
+      builder: (context, _) {
+        if (data.failed)
           return ErrorView(
-            message: friendlyError(snapshot.error),
-            onRetry: _reload,
+            message: tr("Could not load discovery"),
+            onRetry: reload,
           );
-        }
-        final data = snapshot.data;
-        if (data == null) {
-          return EmptyState(title: tr("Nothing to discover"));
-        }
         return RefreshIndicator(
-          onRefresh: _reload,
+          onRefresh: reload,
           child: ListView(
             key: PageStorageKey<String>('discover-$type'),
             physics: const AlwaysScrollableScrollPhysics(),
@@ -257,10 +204,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               MediaRow(title: tr("Hidden Gems"), items: data.hiddenGems),
               MediaRow(title: tr("On Your Services"), items: data.streaming),
               if (type == 'movie') _TrailerRow(items: data.trailers),
-              if (data.trending.isEmpty &&
-                  data.nowPlaying.isEmpty &&
-                  data.upcoming.isEmpty &&
-                  data.topRated.isEmpty)
+              if (data.loading) const MediaRowSkeleton(),
+              if (!data.loading && data.empty)
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: Container(
@@ -346,28 +291,84 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 }
 
-class _DiscoverData {
-  const _DiscoverData({
-    required this.trending,
-    required this.nowPlaying,
-    required this.upcoming,
-    required this.topRated,
-    required this.hiddenGems,
-    required this.forYou,
-    required this.streaming,
-    required this.trailers,
-    required this.kdramas,
-  });
+// Each row publishes independently. A refresh supersedes any unfinished load.
+class _DiscoverData extends ChangeNotifier {
+  final _rows = <String, List<Map<String, dynamic>>>{};
+  int _generation = 0;
+  bool loading = false;
+  bool failed = false;
+  bool get empty => _rows.values.every((row) => row.isEmpty);
+  List<Map<String, dynamic>> get trending => _rows['trending'] ?? const [];
+  List<Map<String, dynamic>> get nowPlaying => _rows['nowPlaying'] ?? const [];
+  List<Map<String, dynamic>> get upcoming => _rows['upcoming'] ?? const [];
+  List<Map<String, dynamic>> get topRated => _rows['topRated'] ?? const [];
+  List<Map<String, dynamic>> get hiddenGems => _rows['hiddenGems'] ?? const [];
+  List<Map<String, dynamic>> get forYou => _rows['forYou'] ?? const [];
+  List<Map<String, dynamic>> get streaming => _rows['streaming'] ?? const [];
+  List<Map<String, dynamic>> get trailers => _rows['trailers'] ?? const [];
+  List<Map<String, dynamic>> get kdramas => _rows['kdramas'] ?? const [];
 
-  final List<Map<String, dynamic>> trending;
-  final List<Map<String, dynamic>> nowPlaying;
-  final List<Map<String, dynamic>> upcoming;
-  final List<Map<String, dynamic>> topRated;
-  final List<Map<String, dynamic>> hiddenGems;
-  final List<Map<String, dynamic>> forYou;
-  final List<Map<String, dynamic>> streaming;
-  final List<Map<String, dynamic>> trailers;
-  final List<Map<String, dynamic>> kdramas;
+  Future<void> load(AppState app, String type, {bool refresh = false}) async {
+    final generation = ++_generation;
+    final movie = type == 'movie';
+    loading = true;
+    failed = false;
+    if (refresh) notifyListeners();
+    Future<void> row(
+      String key,
+      String path, [
+      Map<String, dynamic>? query,
+    ]) async {
+      final result = await app.tryGet(
+        path,
+        query,
+        refresh ? Duration.zero : discoverCacheTtl,
+      );
+      if (generation != _generation || result == null) return;
+      _rows[key] = asMap(result).maps('results');
+      notifyListeners();
+    }
+
+    await Future.wait([
+      row(
+        'trending',
+        movie ? '/media/trending/movies' : '/media/trending/shows',
+      ),
+      row(
+        'topRated',
+        movie ? '/media/top-rated-movies' : '/media/top-rated-shows',
+      ),
+      row(
+        'nowPlaying',
+        movie ? '/media/now-playing' : '/media/on-air-this-week',
+      ),
+      row('upcoming', movie ? '/media/upcoming' : '/media/new-episodes'),
+      row('forYou', '/media/for-you'),
+      row('hiddenGems', '/media/hidden-gems', {'type': type}),
+      row('streaming', '/media/streaming', {'type': type}),
+      if (movie)
+        row('trailers', '/media/trending/trailers')
+      else
+        row('kdramas', '/media/tmdb/list', {
+          'type': 'series',
+          'category': 'popular',
+          'genre': ['Drama'],
+          'original_language': 'ko',
+          'status': 'Returning Series',
+          'page': 1,
+        }),
+    ]);
+    if (generation != _generation) return;
+    loading = false;
+    failed = _rows.isEmpty;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    super.dispose();
+  }
 }
 
 class _TrailerRow extends StatelessWidget {
