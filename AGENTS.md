@@ -48,8 +48,8 @@ not about the app.
 
 ### 5. Ship
 
-Tag the green SHA with an annotated tag one semantic version above the last
-release, and push the tag. `release-all-abis.yml` and `release-bundle.yml` then
+For a requested dev release, push an annotated `dev-<short SHA>` tag at the green
+commit. Reserve numbered tags for explicitly requested versioned releases. `release-all-abis.yml` and `release-bundle.yml` then
 publish a pre-release. Completion: the release carries all five assets — four
 APKs and the `.aab`.
 
