@@ -9,6 +9,10 @@ import '../core/theme.dart';
 import '../l10n/strings.dart';
 import '../widgets/common.dart';
 
+bool canIgnoreUnmatched(Map<String, dynamic> connection) =>
+    connection['ignore_unmatched'] is bool &&
+    const {'jellyfin', 'emby', 'plex'}.contains(connection['type']);
+
 class ConnectionsScreen extends StatefulWidget {
   const ConnectionsScreen({super.key});
 
@@ -493,6 +497,15 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
                               ? null
                               : (v) => _patch(id, {'watchlist_to_sonarr': v}),
                         ),
+                        if (canIgnoreUnmatched(connection))
+                          _Toggle(
+                            label: tr("Skip unmatched titles"),
+                            value: connection.b('ignore_unmatched'),
+                            onChanged: id == null
+                                ? null
+                                : (value) =>
+                                      _patch(id, {'ignore_unmatched': value}),
+                          ),
                         if (connection.s('type') == 'plex') ...[
                           _Toggle(
                             label: tr("Plex sync watchlist"),

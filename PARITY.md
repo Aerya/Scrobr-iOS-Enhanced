@@ -32,15 +32,15 @@ by source inspection.
 
 ## Scrob 2.41.0 through 2.43.2
 
-| Area | What Scrobr 1.13.7 supports | Web controls and Android limitations |
+| Area | Native support on main | Web controls and Android limitations |
 | --- | --- | --- |
-| First account | Sign in after setup and register additional accounts where permitted | Enter the setup token for the first administrator |
+| First account | Registration prompts for the setup token only when requested | Web setup remains available |
 | Calendar | Watchlisted shows can appear alongside followed titles and feed reminders | Android has no separate watchlist-origin label |
 | Lists | Refresh to see changes from automatic cleanup | Configure cleanup, include earlier watches or restore removals within seven days |
 | History | General history, individual episodes and whole seasons | Show, season and list history views and marking watched through a chosen episode |
 | Explore and Home | Native filters, sorting and shortcuts | Dropped-title filter, web section order and visibility, grid/list preferences and one-click watch preference |
 | Spoilers | Hides comments explicitly marked as spoilers | Configure episode spoiler protection. Android does not apply these preferences to unwatched episode details |
-| Connections | Shows the requested device scope and supports approval and revocation | Configure skipping unmatched items on supported media connections |
+| Connections | Device approvals and optional skipping of unmatched titles on Plex, Jellyfin and Emby | Link new connections |
 
 ## Deliberate exclusions (per product direction)
 
