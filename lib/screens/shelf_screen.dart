@@ -4,12 +4,15 @@ import 'package:material_ui/material_ui.dart' hide Text;
 import '../core/actions.dart';
 import '../core/allo_typography.dart';
 import '../core/app_state.dart';
+import '../core/dashboard.dart';
+import '../core/episode_spoilers.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
 import '../core/nav.dart';
 import '../core/theme.dart';
 import '../l10n/strings.dart';
 import '../widgets/common.dart';
+import '../widgets/view_mode_button.dart';
 
 class ContinueWatchingScreen extends StatefulWidget {
   const ContinueWatchingScreen({super.key});
@@ -129,11 +132,16 @@ class _NextUpScreenState extends State<NextUpScreen> {
   List<Map<String, dynamic>> _filter(List<Map<String, dynamic>> items) {
     final query = _query.trim().toLowerCase();
     if (query.isEmpty) return items;
+    final settings = ScrobScope.of(context).settings;
     return items.where((item) {
+      final hideTitle = EpisodeSpoilers(
+        settings,
+        watched: item.b('watched'),
+      ).hides('titles');
       final text = [
         item.s('show_title'),
-        item.s('title'),
-        item.s('episode_name'),
+        if (!hideTitle) item.s('title'),
+        if (!hideTitle) item.s('episode_name'),
         if (item.i('season_number') != null) 's${item.i('season_number')}',
         if (item.i('episode_number') != null) 'e${item.i('episode_number')}',
       ].whereType<String>().join(' ').toLowerCase();
@@ -198,6 +206,7 @@ class _NextUpScreenState extends State<NextUpScreen> {
       appBar: AppBar(
         title: Text(tr("Next Up")),
         actions: [
+          const ViewModeButton('next_up'),
           IconButton(
             tooltip: _searching ? tr("Close search") : tr("Search Next Up"),
             onPressed: () {
@@ -276,6 +285,27 @@ class _NextUpScreenState extends State<NextUpScreen> {
                 }
                 final all = snapshot.data ?? const [];
                 final items = _filter(all);
+                Widget menu(Map<String, dynamic> item) =>
+                    PopupMenuButton<String>(
+                      onSelected: (value) {
+                        final showId = item.i('show_id');
+                        if (showId == null) return;
+                        if (value == 'hide') _hide(showId);
+                        if (value == 'unhide') _unhide(showId);
+                      },
+                      itemBuilder: (_) => [
+                        if (item.b('next_up_hidden'))
+                          PopupMenuItem(
+                            value: 'unhide',
+                            child: Text(tr("Unhide show")),
+                          )
+                        else
+                          PopupMenuItem(
+                            value: 'hide',
+                            child: Text(tr("Hide show")),
+                          ),
+                      ],
+                    );
                 if (all.isEmpty) {
                   return EmptyState(
                     title: tr("You are all caught up"),
@@ -295,41 +325,60 @@ class _NextUpScreenState extends State<NextUpScreen> {
                     setState(() => _future = _load());
                     await _future;
                   },
-                  child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-                    itemCount: items.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
-                      final item = items[index];
-                      final left = item.i('episodes_left');
-                      return _WideMediaTile(
-                        media: item,
-                        subtitle:
-                            'S${item.i('season_number')}E${item.i('episode_number')} · ${item.s('show_title') ?? ''}${left != null ? tr(" · {0} left", [left]) : ''}',
-                        onWatchToggle: () => _markWatched(item),
-                        trailing: PopupMenuButton<String>(
-                          onSelected: (value) {
-                            final showId = item.i('show_id');
-                            if (showId == null) return;
-                            if (value == 'hide') _hide(showId);
-                            if (value == 'unhide') _unhide(showId);
-                          },
-                          itemBuilder: (_) => [
-                            if (item.b('next_up_hidden'))
-                              PopupMenuItem(
-                                value: 'unhide',
-                                child: Text(tr("Unhide show")),
-                              )
-                            else
-                              PopupMenuItem(
-                                value: 'hide',
-                                child: Text(tr("Hide show")),
+                  child:
+                      !listViewFor(ScrobScope.of(context).settings, 'next_up')
+                      ? GridView.builder(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          gridDelegate:
+                              const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 150,
+                                crossAxisSpacing: 10,
+                                mainAxisSpacing: 16,
+                                childAspectRatio: 0.46,
                               ),
-                          ],
+                          itemCount: items.length,
+                          itemBuilder: (context, index) {
+                            final item = items[index];
+                            return LayoutBuilder(
+                              builder: (context, constraints) => Stack(
+                                children: [
+                                  MediaCard(
+                                    item: {...item, 'type': 'episode'},
+                                    width: constraints.maxWidth,
+                                    onWatchToggle: () => _markWatched(item),
+                                  ),
+                                  Positioned(
+                                    top: 0,
+                                    right: 0,
+                                    child: Material(
+                                      color: Colors.black54,
+                                      shape: const CircleBorder(),
+                                      child: menu(item),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+                          itemCount: items.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final item = items[index];
+                            final left = item.i('episodes_left');
+                            return _WideMediaTile(
+                              media: item,
+                              subtitle:
+                                  'S${item.i('season_number')}E${item.i('episode_number')} · ${item.s('show_title') ?? ''}${left != null ? tr(" · {0} left", [left]) : ''}',
+                              onWatchToggle: () => _markWatched(item),
+                              trailing: menu(item),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
                 );
               },
             ),
@@ -629,8 +678,15 @@ class _WideMediaTile extends StatelessWidget {
   Widget build(BuildContext context) {
     Localizations.localeOf(context);
     final app = ScrobScope.of(context);
-    final poster = app.imageUrl(posterPathFor(media), size: 'w185');
-    final title = media.s('show_title') ?? media.s('title') ?? '';
+    final display = media.i('episode_number') == null
+        ? media
+        : EpisodeSpoilers(
+            app.settings,
+            watched: media.b('watched'),
+          ).visible(media);
+    final poster = app.imageUrl(posterPathFor(display), size: 'w185');
+    final title =
+        display.s('show_title') ?? display.s('title') ?? tr("Episode");
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: onTap ?? () => openMedia(context, media),

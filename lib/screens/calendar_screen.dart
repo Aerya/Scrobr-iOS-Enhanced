@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/allo_typography.dart';
 import '../core/app_state.dart';
+import '../core/episode_spoilers.dart';
 import '../core/calendar_notification_plan.dart';
 import '../core/calendar_notification_sync.dart';
 import '../core/following_calendar.dart';
@@ -181,6 +182,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         title: Text(tr("Calendar")),
         actions: [
           IconButton(
+            tooltip: tr("Refresh"),
             onPressed: _refreshing ? null : _refresh,
             icon: _refreshing
                 ? const SizedBox(
@@ -356,6 +358,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 }
 
+bool isWatchlistGroup(Iterable<Map<String, dynamic>> episodes) =>
+    episodes.any((entry) => entry.b('from_watchlist'));
+
 class _CalendarShowGroup extends StatelessWidget {
   const _CalendarShowGroup({required this.episodes});
 
@@ -364,7 +369,7 @@ class _CalendarShowGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Localizations.localeOf(context);
-    final app = ScrobScope.read(context);
+    final app = ScrobScope.of(context);
     final first = episodes.first;
     final poster = app.imageUrl(first.s('poster_path'), size: 'w185');
     return Container(
@@ -394,12 +399,22 @@ class _CalendarShowGroup extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
+                if (isWatchlistGroup(episodes))
+                  TagChip(label: tr("From watchlist")),
                 ...episodes.map((entry) {
                   final showId = entry.i('show_tmdb_id');
                   final season = entry.i('season_number');
                   final episode = entry.i('episode_number');
-                  final label =
-                      'S${season ?? '?'}E${episode ?? '?'} · ${entry.s('episode_name') ?? ''}';
+                  final hideTitle = EpisodeSpoilers(
+                    app.settings,
+                    watched: entry.b('watched'),
+                  ).hides('titles');
+                  final label = [
+                    'S${season ?? '?'}E${episode ?? '?'}',
+                    if (!hideTitle &&
+                        entry.s('episode_name')?.isNotEmpty == true)
+                      entry.s('episode_name'),
+                  ].join(' · ');
                   return InkWell(
                     onTap: showId == null || season == null || episode == null
                         ? null

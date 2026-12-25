@@ -9,7 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/actions.dart';
 import '../core/allo_typography.dart';
 import '../core/app_state.dart';
+import '../core/episode_spoilers.dart';
 import '../core/concurrency.dart';
+import '../core/dashboard.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
 import '../core/home_shortcuts.dart';
@@ -24,6 +26,7 @@ import '../widgets/movie_poster_tile.dart';
 import '../widgets/swipe_pages.dart';
 import '../widgets/up_next_tile.dart';
 import '../widgets/watch_sync_sheet.dart';
+import 'dashboard_screen.dart';
 import 'discover_screen.dart';
 import 'requests_screen.dart';
 import 'shelf_screen.dart';
@@ -367,6 +370,8 @@ class _HomeScreenState extends State<HomeScreen> {
         pushScreen(context, const DroppedScreen());
       case 'requests':
         pushScreen(context, const RequestsScreen());
+      case 'dashboard':
+        pushScreen(context, const DashboardScreen());
       case 'settings':
         openSettings(context);
     }
@@ -610,6 +615,12 @@ class _HomeScreenState extends State<HomeScreen> {
               for (final id in app.homeShortcutOrder)
                 if (app.hiddenHomeShortcuts.contains(id))
                   PopupMenuItem(value: id, child: Text(homeShortcutLabel(id))),
+              if (hasLayoutSetting(
+                app.settings,
+                'home_sections',
+                apiKey: app.isApiKeyMode,
+              ))
+                PopupMenuItem(value: 'dashboard', child: Text(tr("Dashboard"))),
               PopupMenuItem(value: 'settings', child: Text(tr("Settings"))),
             ],
           ),
@@ -840,7 +851,12 @@ class _HomeScreenState extends State<HomeScreen> {
           posterUrl: ScrobScope.of(context)
               .imageUrl(posterPathFor(item), size: 'w185'),
           episodeCode: code,
-          subtitle: item.b('_loading')
+          subtitle:
+              item.b('_loading') ||
+                  EpisodeSpoilers(
+                    ScrobScope.of(context).settings,
+                    watched: item.b('watched'),
+                  ).hides('titles')
               ? null
               : (item.s('episode_name') ?? item.s('title')),
           loading: item.b('_loading'),

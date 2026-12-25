@@ -86,6 +86,9 @@ String fmtDate(String? iso) {
   return DateFormat('d MMM yyyy').format(d);
 }
 
+String fmtAccountDateTime(String? iso, Map<String, dynamic>? settings) =>
+    fmtDateTime(iso, use24h: asBool(settings?['time_format_24h']));
+
 String fmtDateTime(String? iso, {bool use24h = false}) {
   if (iso == null || iso.isEmpty) return '';
   final d = AppTime.parse(iso);

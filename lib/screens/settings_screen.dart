@@ -295,6 +295,54 @@ class _SettingsScreenState extends State<SettingsScreen>
     }
   }
 
+  Future<void> _editSpoilers(Map<String, dynamic> settings) async {
+    final fields = {
+      'titles': tr("Episode titles"),
+      'overviews': tr("Episode overviews"),
+      'images': tr("Episode images"),
+      'ratings': tr("Episode ratings"),
+      'runtime': tr("Episode runtime"),
+      'comments': tr("Episode comments"),
+    };
+    final hidden = {
+      for (final key in fields.keys)
+        key: asMap(settings['spoiler_protection']).b(key),
+    };
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          scrollable: true,
+          title: Text(tr("Hide for unwatched episodes")),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final field in fields.entries)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(field.value),
+                  value: hidden[field.key],
+                  onChanged: (value) =>
+                      refresh(() => hidden[field.key] = value == true),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(tr("Cancel")),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(tr("Save")),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (mounted && save == true) await _set('spoiler_protection', hidden);
+  }
+
   Future<void> _changePassword() async {
     final app = ScrobScope.of(context);
     final current = TextEditingController();
@@ -705,42 +753,11 @@ class _SettingsScreenState extends State<SettingsScreen>
       if (!mounted) return;
       await showModalBottomSheet<void>(
         context: context,
-        builder: (context) => SafeArea(
-          child: grants.isEmpty
-              ? Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text(tr("No connected apps.")),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: grants.length,
-                  itemBuilder: (context, index) {
-                    final grant = grants[index];
-                    final id = grant.i('id');
-                    return ListTile(
-                      leading: const Icon(Icons.phonelink_lock_outlined),
-                      title: Text(grant.s('client_name') ?? ''),
-                      subtitle: Text(
-                        tr("{0} · approved {1}", [
-                          grant.s('scope') ?? '',
-                          fmtDate(
-                            grant.s('approved_at') ?? grant.s('created_at'),
-                          ),
-                        ]),
-                        style: const TextStyle(fontSize: 10),
-                      ),
-                      trailing: TextButton(
-                        onPressed: id == null
-                            ? null
-                            : () async {
-                                await app.delete('/auth/device/grants/$id');
-                                if (context.mounted) Navigator.pop(context);
-                              },
-                        child: Text(tr("Revoke")),
-                      ),
-                    );
-                  },
-                ),
+        builder: (_) => DeviceGrantsSheet(
+          grants: grants,
+          revoke: (id) async {
+            await app.delete('/auth/device/grants/$id');
+          },
         ),
       );
     } catch (e) {
@@ -1118,6 +1135,9 @@ class _SettingsScreenState extends State<SettingsScreen>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
+                        tooltip: _showKey
+                            ? tr("Hide API key")
+                            : tr("Show API key"),
                         onPressed: () => setState(() => _showKey = !_showKey),
                         icon: Icon(
                           _showKey
@@ -1126,6 +1146,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                         ),
                       ),
                       IconButton(
+                        tooltip: tr("Regenerate API key"),
                         onPressed: _regenerateKey,
                         icon: const Icon(Icons.refresh_rounded),
                       ),
@@ -1243,6 +1264,13 @@ class _SettingsScreenState extends State<SettingsScreen>
                 ),
                 _Section(tr("Preferences")),
                 _tvmazeDiscoveryTile(app),
+                if (settings.containsKey('spoiler_protection'))
+                  ListTile(
+                    title: Text(tr("Spoiler protection")),
+                    subtitle: Text(tr("Hide for unwatched episodes")),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _editSpoilers(settings),
+                  ),
                 SwitchListTile(
                   title: Text(tr("Blur explicit artwork")),
                   value: settings.b('blur_explicit'),
@@ -1258,6 +1286,17 @@ class _SettingsScreenState extends State<SettingsScreen>
                   value: settings.b('rate_prompt_movies'),
                   onChanged: (v) => _set('rate_prompt_movies', v),
                 ),
+                if (settings['one_click_watched'] is bool)
+                  SwitchListTile(
+                    title: Text(tr("One-click watched")),
+                    subtitle: Text(
+                      tr(
+                        "Skip the watch history sheet for a first play on movie and episode pages.",
+                      ),
+                    ),
+                    value: settings.b('one_click_watched'),
+                    onChanged: (v) => _set('one_click_watched', v),
+                  ),
                 SwitchListTile(
                   title: Text(tr("Prompt to rate episodes after watching")),
                   value: settings.b('rate_prompt_episodes'),
@@ -1719,4 +1758,80 @@ List<Widget> groupSettingsTiles(BuildContext context, List<Widget> items) {
   }
   flush();
   return out;
+}
+
+class DeviceGrantsSheet extends StatefulWidget {
+  const DeviceGrantsSheet({
+    super.key,
+    required this.grants,
+    required this.revoke,
+  });
+  final List<Map<String, dynamic>> grants;
+  final Future<void> Function(int id) revoke;
+  @override
+  State<DeviceGrantsSheet> createState() => _DeviceGrantsSheetState();
+}
+
+class _DeviceGrantsSheetState extends State<DeviceGrantsSheet> {
+  bool _busy = false;
+  int? _failed;
+  String? _error;
+
+  Future<void> _revoke(int id) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.revoke(id);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _failed = id;
+        _error = tr("Could not revoke access: {0}", [friendlyError(e)]);
+      });
+      return;
+    }
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: widget.grants.isEmpty
+        ? Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(tr("No connected apps.")),
+          )
+        : ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: widget.grants.length,
+            itemBuilder: (context, index) {
+              final grant = widget.grants[index];
+              final id = grant.i('id');
+              return ListTile(
+                leading: const Icon(Icons.phonelink_lock_outlined),
+                title: Text(grant.s('client_name') ?? ''),
+                subtitle: _failed == id && _error != null
+                    ? Text(_error!, style: const TextStyle(color: kDanger))
+                    : Text(
+                        tr("{0} · approved {1}", [
+                          grant.s('scope') ?? '',
+                          fmtDate(
+                            grant.s('approved_at') ?? grant.s('created_at'),
+                          ),
+                        ]),
+                        style: const TextStyle(fontSize: 10),
+                      ),
+                trailing: TextButton(
+                  onPressed: id == null || _busy ? null : () => _revoke(id),
+                  child: Text(tr("Revoke")),
+                ),
+              );
+            },
+          ),
+  );
 }

@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart' hide Text;
 import '../core/actions.dart';
 import '../core/allo_typography.dart';
 import '../core/app_state.dart';
+import '../core/episode_spoilers.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
+import '../core/history_scope.dart';
 import '../core/nav.dart';
 import '../core/season_collect.dart';
 import '../core/theme.dart';
@@ -13,6 +15,7 @@ import '../widgets/comments.dart';
 import '../widgets/common.dart';
 import '../widgets/trakt_comments.dart';
 import 'episode_screen.dart';
+import 'history_screen.dart';
 
 class SeasonScreen extends StatefulWidget {
   const SeasonScreen({
@@ -174,7 +177,12 @@ class _SeasonScreenState extends State<SeasonScreen> {
     final byNumber = <int, Map<String, dynamic>>{};
     for (final episode in episodes) {
       final number = episode.i('episode_number');
-      if (number != null) byNumber[number] = episode;
+      if (number != null) {
+        byNumber[number] = EpisodeSpoilers(
+          ScrobScope.read(context).settings,
+          watched: _override[number] ?? episode.b('watched'),
+        ).visible(episode);
+      }
     }
     if (byNumber.isEmpty) return;
 
@@ -353,6 +361,18 @@ class _SeasonScreenState extends State<SeasonScreen> {
             onSelected: (value) {
               final season = _cached ?? const <String, dynamic>{};
               switch (value) {
+                case 'history':
+                  openScopedHistory(
+                    context,
+                    HistoryScope.show(
+                      widget.showTmdbId,
+                      [
+                        if (widget.showTitle != null) widget.showTitle!,
+                        tr("Season {0}", [widget.seasonNumber]),
+                      ].join(' · '),
+                      season: widget.seasonNumber,
+                    ),
+                  );
                 case 'unwatch':
                   _unwatchSeason();
                 case 'collect':
@@ -364,6 +384,10 @@ class _SeasonScreenState extends State<SeasonScreen> {
             itemBuilder: (_) {
               final inLibrary = _cached?.b('season_in_library') ?? false;
               return [
+                PopupMenuItem(
+                  value: 'history',
+                  child: Text(tr("Watch history")),
+                ),
                 PopupMenuItem(value: 'rate', child: Text(tr("Rate season"))),
                 PopupMenuItem(
                   value: 'collect',
@@ -556,13 +580,17 @@ class _SeasonScreenState extends State<SeasonScreen> {
                         "Pull down to refresh, or check back closer to the air date.",
                       ),
                     ),
-                  ...episodes.map((episode) {
+                  ...episodes.map((raw) {
+                    final watched = watchedOf(raw);
+                    final episode = EpisodeSpoilers(
+                      app.settings,
+                      watched: watched,
+                    ).visible(raw);
                     final still = app.imageUrl(
                       episode.s('still_path') ?? episode.s('poster_path'),
                       size: 'w300',
                     );
                     final number = episode.i('episode_number') ?? 0;
-                    final watched = watchedOf(episode);
                     final aired = _isAired(episode);
                     final isNext = number == nextNumber;
                     return Padding(

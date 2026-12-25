@@ -95,8 +95,8 @@ headline and Full Changelog link are correct.
 
 - A tag push (`v*`) triggers `release-all-abis.yml`.
 - Tag pushes are published as pre-releases by default.
-- Bump the semantic version as instructed by the user (default: `+0.0.1`,
-  unless the user starts a new minor series). The version in `pubspec.yaml` is
+- Use `dev-<short SHA>` for development builds and reserve numbered releases
+  for explicit requests. The version in `pubspec.yaml` is
   overridden by the workflow's `--build-name`; the tag is authoritative.
 
 ## Example skeleton

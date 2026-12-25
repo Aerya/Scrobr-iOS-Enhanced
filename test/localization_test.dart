@@ -7,6 +7,7 @@ import 'package:scrobr/core/home_sort.dart';
 import 'package:scrobr/l10n/fr.dart';
 import 'package:scrobr/l10n/strings.dart';
 import 'package:scrobr/main.dart';
+import 'package:scrobr/screens/login_screen.dart';
 import 'package:scrobr/screens/discover_screen.dart';
 
 void main() {
@@ -46,6 +47,44 @@ void main() {
   });
 
   for (final language in ['en', 'fr']) {
+    testWidgets('password action follows visibility in $language', (
+      tester,
+    ) async {
+      AppStrings.languageCode = language;
+      final state = _DiscoveryState()..server = 'https://example.com';
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(language),
+          supportedLocales: const [Locale('en'), Locale('fr')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: ScrobScope(notifier: state, child: const LoginScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final remember = find.byType(CheckboxListTile);
+      expect(tester.widget<CheckboxListTile>(remember).value, isTrue);
+      await tester.ensureVisible(remember);
+      await tester.tap(remember);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(remember).value, isFalse);
+      final show = find.byTooltip(
+        language == 'fr' ? 'Afficher le mot de passe' : 'Show password',
+      );
+      final hide = find.byTooltip(
+        language == 'fr' ? 'Masquer le mot de passe' : 'Hide password',
+      );
+      await tester.ensureVisible(show);
+      await tester.tap(show);
+      await tester.pumpAndSettle();
+      expect(show, findsNothing);
+      expect(hide, findsOneWidget);
+      await tester.tap(hide);
+      await tester.pumpAndSettle();
+      expect(show, findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      state.dispose();
+    });
+
     testWidgets('discovery sends stable server filters in $language', (
       tester,
     ) async {
@@ -59,6 +98,8 @@ void main() {
           home: ScrobScope(notifier: state, child: const DiscoverScreen()),
         ),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(tr('Shows')).first);
       await tester.pumpAndSettle();
       expect(state.query?['genre'], ['Drama']);
       expect(state.query?['status'], 'Returning Series');

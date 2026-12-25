@@ -1,18 +1,20 @@
 # Scrob API workflow
 
-Scrob backend + PWA: <https://github.com/ellite/scrob>. This app is developed and
-compatible with **Scrob 2.40.0**. It talks to the web origin's proxy:
+Scrob backend + PWA: <https://github.com/ellite/scrob>. The development baseline
+is **Scrob 2.40.0**. See the [2.43.2 source review](../../docs/audits/2026-12-21-scrob-2.43.2.md)
+for changes since that baseline. The app talks to the web origin's proxy:
 `https://<host>/api/proxy/<backend-path>`.
 
 ## Auth
 
 - `Authorization: Bearer <JWT>` for a normal login (`POST /auth/login`,
   form-urlencoded `username`, `password`, optional `remember`).
-- **Native clients must also send a non-secret `X-Api-Key` header** (the app
-  uses `scrob-native-client`) on every `/api/proxy/...` request. The web
-  middleware skips its cookie gate when that header is present; the backend
-  still enforces the JWT/API key. Without it, login and all JWT calls get a
-  302 to `/login`.
+- Keep Scrobr's existing `X-Api-Key` behavior for login and older proxies.
+  Scrob 2.43.0 also recognizes Bearer credentials at the proxy. The backend
+  still checks each route. Device grants can carry `read` or `write` scope.
+- Since 2.41.0, check `GET /auth/registration-status` for
+  `setup_token_required` separately from `enabled`. When true, the first
+  `POST /auth/register` requires `setup_token`. Use web setup with 1.13.7.
 - `X-Api-Key: <key>` (or `?api_key=`) works only on endpoints that use
   `get_current_user_or_api_key`: media, history, lists, ratings, comments,
   calendar, profile reads, export, etc. Account/security and `/admin/*`
@@ -54,6 +56,18 @@ Use admin credentials for read-only checks and the base user for mutations.
   `DELETE /history/item?tmdb_id&media_type`.
 - Rating: `POST /ratings` with `RatingIn` (inspect OpenAPI), comments at
   `/comments`, lists at `/lists`, calendar at `/calendar`.
+
+## Optional fields since 2.40.0
+
+- Calendar entries may include `from_watchlist`. Keep merging server entries
+  with the client's Following list. A missing flag is normal on older servers.
+- `GET /history` accepts `show_tmdb_id` or `show_tvdb_id` with optional
+  `season`, or a `list_id`. `POST /history/season` accepts `through_episode`
+  for regular seasons. Omitting it preserves whole-season behavior. Confirm
+  server support before offering a partial action on older versions.
+- Lists expose `auto_remove_watched` and `auto_remove_include_earlier`.
+  `GET /lists/removals` lists recent removals. The server keeps them for
+  seven days. Scrobr 1.13.7 has no native restore control.
 
 ## Useful probes
 

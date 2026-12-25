@@ -872,6 +872,7 @@ class _ApiKeyProfile extends StatelessWidget {
         title: Text(tr("Profile")),
         actions: [
           IconButton(
+            tooltip: tr("Settings"),
             onPressed: onSettings,
             icon: const Icon(Icons.settings_outlined),
           ),

@@ -2,29 +2,47 @@
 
 The app is a native Flutter client over `/api/proxy`; it does not embed the web
 UI or bundle any server address. The user supplies and verifies their own Scrob
-server on first launch. Compatible with **Scrob 2.40.0**.
+server on first launch. Development baseline **Scrob 2.40.0**. The
+[2.43.2 impact review](docs/audits/2026-12-21-scrob-2.43.2.md) covers Scrobr 1.13.7
+by source inspection.
 
 ## Native screens
 
 | Web area | Android |
 | --- | --- |
-| `/login`, `/register`, `/forgot-password` | First-run server URL verification, password login, TOTP/backup-code challenge, registration, reset email; `AutofillGroup` hints |
-| `/` dashboard | Swipeable Shows/Movies Home, Next Up with optimistic next-episode advancement, watch queue, per-tab sorting, custom shortcuts |
-| `/discover`, `/movies`, `/shows` | Discover rows and native Explore with Popular/Top Rated/Trending plus genre, year, rating, watch, list and my-rating filters |
+| `/login`, `/register`, `/forgot-password` | First-run server URL verification, password login with localized show/hide controls and visible checkbox feedback, TOTP/backup-code challenge, registration, reset email; `AutofillGroup` hints |
+| `/` dashboard | Swipeable Shows/Movies Home, Next Up with optimistic next-episode advancement, watch queue, per-tab sorting, custom shortcuts, optional Dashboard with synced section order and visibility and Next Up hero actions |
+| `/discover`, `/movies`, `/shows` | Progressive Discover rows with cached first pages and native Explore with Popular/Top Rated/Trending plus per-page grid/list preferences, genre, year, rating, watch, list and my-rating filters |
 | `/search` | Movies, shows, people |
 | `/trending/movies`, `/trending/shows` | Native browse pages |
+| Grouped episodes | Screen reader actions to expand and collapse history groups |
+| Media cards | Screen reader support for navigation, selection, ratings, watched status and available actions. Mark watched has a 48 × 48 logical pixel tap target. |
 | `/history`, `/continue-watching` | Native with filters, manual scrobble, delete, session clear |
-| `/next-up` | Native, hidden Next Up toggle |
-| `/calendar` | Native day range |
+| `/next-up` | Native, hidden Next Up toggle and synced grid/list preference |
+| `/calendar` | Native day range, provider-specific episode reminders, Unicode title matching |
 | `/lists`, `/list/{id}` | Native CRUD, add/remove toggle, reorder, privacy, per-list sorting |
 | `/profile`, `/profile/{id}` | Native stats, follow, avatar upload/removal, top-rated/recent “see all”, language/genre profile fields |
 | `/stats` | Native watch time, activity, ratings, weekdays, genres |
 | `/progress`, `/dropped` | Native |
 | movie/episode/show/season/person/network/studio/collection pages | Native detail, cast (including series and season pages), recommendations, comments, Trakt comments, ratings, watch state, lists, requests |
-| `/settings`, `/user-settings` | Preferences, API key, password/email/2FA, connected apps, native ZIP export/import, font with weight/roundness/optical-size sliders, preview and reset, and IANA time-zone override |
+| `/settings`, `/user-settings` | Preferences including 24-hour time in History and watch sync, API key, password/email/2FA, connected apps with revocation retry, native ZIP export/import, font with weight/roundness/optical-size sliders, preview and reset, and IANA time-zone override |
 | `/connections` | Native list/sync/push/toggles/schedules/library selection; **linking is web-only by requirement** |
 | `/admin` | Native settings, users (create/reset/disable 2FA/delete), requests, cache, metadata heal, database backup/restore |
 | `/about` | Native About with server/version/source links |
+
+## Scrob 2.41.0 through 2.43.2
+
+| Area | Native support on main | Web controls and Android limitations |
+| --- | --- | --- |
+| First account | Registration prompts for the setup token only when requested | Web setup remains available |
+| Calendar | Watchlisted shows can appear alongside followed titles and feed reminders | From watchlist appears when the server supplies the source flag |
+| Lists | Refresh to see changes from automatic cleanup | Configure cleanup, include earlier watches or restore removals within seven days |
+| History | General history, individual episodes, whole seasons and scoped history for shows, seasons and lists on 2.41+ | Scoped history requires server support |
+| Mark watched through an episode | Confirms the cutoff and uses individual episode writes, including on older servers | Regular seasons only. Episodes without confirmed air dates are skipped |
+| Explore and Home | Dropped-title filters, section order and visibility, Next Up actions and grid/list preferences | Requires account settings from Scrob 2.41+ |
+| Movie and episode plays | One-click watched preference, play dates, rewatches and custom timestamps | Servers without this preference retain direct watch toggles |
+| Spoilers | Configure unwatched episode titles, summaries, stills, ratings, runtime and comments in Settings. Reveal on the episode page. | The controls appear when the account exposes spoiler preferences. Android system notifications remain separate. |
+| Connections | Device approvals and optional skipping of unmatched titles on Plex, Jellyfin and Emby | Link new connections |
 
 ## Deliberate exclusions (per product direction)
 
@@ -32,7 +50,6 @@ server on first launch. Compatible with **Scrob 2.40.0**.
 - In-app video playback.
 - Provider/account linking: opens the web UI; the app manages existing
   connections only.
-- Localization: the Android UI is English-only.
 - External rating sources (IMDb, Rotten Tomatoes, Metacritic, Letterboxd,
   Trakt): the app shows TMDB and your own ratings only.
 - TVDB-only titles without a TMDB id open the matching web detail page.
@@ -51,9 +68,14 @@ widgets also fall back to the public TMDB/TVDB URL if the proxy fails.
 
 - Native export: `GET /export/data` ZIP, shared via Android.
 - Native import: `.zip` picker → `POST /export/import`.
+- On 2.43.2, new Scrob exports include dropped shows and movies. Android
+  requests watched-data import, which also restores those entries when present.
 - Native admin backup/restore: `.bak` file.
 
 ## Signing / release
+
+Development tags use `dev-<commit>` for both APKs and bundles. All variants share
+a commit-based versionCode. Stable builds reserve the next code on the same commit.
 
 See `README.md` and `.skills/release-apk/SKILL.md`. CI decodes
 `ANDROID_KEYSTORE_BASE64` into `android/app/release.keystore`, writes the ignored

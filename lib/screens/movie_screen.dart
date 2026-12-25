@@ -15,6 +15,7 @@ import '../widgets/common.dart';
 import '../widgets/detail_header.dart';
 import '../widgets/session.dart';
 import '../widgets/trakt_comments.dart';
+import '../widgets/watch_history_sheet.dart';
 import 'browse_screen.dart';
 
 class MovieScreen extends StatefulWidget {
@@ -96,7 +97,7 @@ class _MovieBody extends StatelessWidget {
     Future<bool> Function() action,
   ) async {
     final changed = await action();
-    if (changed) reload();
+    if (context.mounted && changed) reload();
   }
 
   @override
@@ -246,7 +247,7 @@ class _MovieBody extends StatelessWidget {
                   label: watched ? tr("Watched") : tr("Mark watched"),
                   active: watched,
                   onTap: () =>
-                      _act(context, () => toggleWatched(context, media)),
+                      _act(context, () => watchFromDetail(context, media)),
                 ),
                 const SizedBox(height: 8),
                 ActionGrid(

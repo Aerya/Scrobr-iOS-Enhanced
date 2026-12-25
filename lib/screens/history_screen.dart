@@ -8,14 +8,22 @@ import '../core/app_state.dart';
 import '../core/app_time.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
+import '../core/history_scope.dart';
 import '../core/nav.dart';
 import '../core/theme.dart';
 import '../l10n/strings.dart';
 import '../widgets/common.dart';
 import '../widgets/swipe_pages.dart';
 
+void openScopedHistory(BuildContext context, HistoryScope scope) {
+  Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => HistoryScreen(scope: scope)));
+}
+
 class HistoryScreen extends StatefulWidget {
-  const HistoryScreen({super.key});
+  const HistoryScreen({super.key, this.scope});
+  final HistoryScope? scope;
 
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
@@ -51,7 +59,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   void initState() {
     super.initState();
-    unawaited(_restoreType());
+    if (widget.scope == null) unawaited(_restoreType());
     for (final type in _historyTypes) {
       final feed = _feeds[type]!;
       feed.scroll.addListener(() {
@@ -113,6 +121,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     try {
       final data = asMap(
         await ScrobScope.of(context).get('/history', {
+          ...?widget.scope?.query,
           'page': feed.page,
           'page_size': 30,
           if (type.isNotEmpty) 'type': type,
@@ -120,6 +129,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
         }),
       );
       if (!mounted) return;
+      final scope = widget.scope;
+      if (scope != null && !scope.matches(asMap(data['scope']))) {
+        setState(() {
+          feed.events.clear();
+          feed.error = tr("Filtered history requires Scrob 2.41 or later.");
+        });
+        return;
+      }
       setState(() {
         feed.events.addAll(data.maps('results'));
         feed.totalPages = data.i('total_pages') ?? 1;
@@ -160,6 +177,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   void _setType(String value) {
     if (value == _type) return;
     setState(() => _type = value);
+    if (widget.scope != null) return;
     unawaited(
       SharedPreferences.getInstance().then(
         (prefs) => prefs.setString('scrobr_history_type', value),
@@ -284,7 +302,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   _reload();
                 },
               )
-            : Text(tr("History")),
+            : Text(
+                widget.scope == null
+                    ? tr("History")
+                    : tr("History · {0}", [widget.scope!.title]),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
         actions: [
           IconButton(
             tooltip: _selecting ? tr("Cancel selection") : tr("Select history"),
@@ -297,6 +321,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
           ),
           IconButton(
+            tooltip: _searching ? tr("Close search") : tr("Search"),
             onPressed: () {
               setState(() => _searching = !_searching);
               if (!_searching) {
@@ -323,30 +348,35 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ),
             )
           : null,
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-            child: SegmentedTabs<String>(
-              segments: [
-                ButtonSegment(value: '', label: Text(tr("All"))),
-                ButtonSegment(value: 'movie', label: Text(tr("Movies"))),
-                ButtonSegment(value: 'episode', label: Text(tr("Episodes"))),
+      body: widget.scope?.showId != null
+          ? _buildList('')
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                  child: SegmentedTabs<String>(
+                    segments: [
+                      ButtonSegment(value: '', label: Text(tr("All"))),
+                      ButtonSegment(value: 'movie', label: Text(tr("Movies"))),
+                      ButtonSegment(
+                        value: 'episode',
+                        label: Text(tr("Episodes")),
+                      ),
+                    ],
+                    selected: {_type},
+                    onSelectionChanged: (value) => _setType(value.first),
+                  ),
+                ),
+                Expanded(
+                  child: SwipePages(
+                    index: _historyTypes.indexOf(_type),
+                    onIndexChanged: (i) => _setType(_historyTypes[i]),
+                    itemCount: _historyTypes.length,
+                    itemBuilder: (context, i) => _buildList(_historyTypes[i]),
+                  ),
+                ),
               ],
-              selected: {_type},
-              onSelectionChanged: (value) => _setType(value.first),
             ),
-          ),
-          Expanded(
-            child: SwipePages(
-              index: _historyTypes.indexOf(_type),
-              onIndexChanged: (i) => _setType(_historyTypes[i]),
-              itemCount: _historyTypes.length,
-              itemBuilder: (context, i) => _buildList(_historyTypes[i]),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -560,7 +590,10 @@ class _HistoryTile extends StatelessWidget {
               '${(media.s('title') ?? '').isEmpty ? '' : ' · ${media.s('title')}'}'
         : yearOf(media.s('release_date'));
     final time = event.s('watched_at') != null
-        ? fmtDateTime(event.s('watched_at')).split(', ').last
+        ? fmtAccountDateTime(
+            event.s('watched_at'),
+            app.settings,
+          ).split(', ').last
         : '';
     final source = event.s('source');
     final progress = event.d('progress_percent');
@@ -688,6 +721,8 @@ class _HistoryGroupTile extends StatefulWidget {
 class _HistoryGroupTileState extends State<_HistoryGroupTile> {
   bool _open = false;
 
+  void _toggle() => setState(() => _open = !_open);
+
   String _range() {
     final codes = <(int, int)>[];
     for (final event in widget.events) {
@@ -735,12 +770,13 @@ class _HistoryGroupTileState extends State<_HistoryGroupTile> {
             Semantics(
               button: true,
               expanded: _open,
+              onTap: _toggle,
               label:
                   '$title, $subtitle. ${_open ? tr("Collapse") : tr("Expand")}',
               excludeSemantics: true,
               child: InkWell(
                 borderRadius: BorderRadius.circular(kRadius),
-                onTap: () => setState(() => _open = !_open),
+                onTap: _toggle,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
                   child: Row(

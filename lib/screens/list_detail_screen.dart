@@ -4,10 +4,12 @@ import '../core/allo_typography.dart';
 import '../core/app_state.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
+import '../core/history_scope.dart';
 import '../core/list_sort.dart';
 import '../core/theme.dart';
 import '../l10n/strings.dart';
 import '../widgets/common.dart';
+import 'history_screen.dart';
 
 class ListDetailScreen extends StatefulWidget {
   const ListDetailScreen({super.key, required this.listId});
@@ -193,6 +195,22 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
       appBar: AppBar(
         title: Text(tr("List")),
         actions: [
+          FutureBuilder<Map<String, dynamic>>(
+            future: _future,
+            builder: (context, snapshot) => IconButton(
+              tooltip: tr("Watch history"),
+              icon: const Icon(Icons.history_rounded),
+              onPressed: !snapshot.hasData
+                  ? null
+                  : () => openScopedHistory(
+                      context,
+                      HistoryScope.list(
+                        widget.listId,
+                        snapshot.data?.s('name') ?? tr("List"),
+                      ),
+                    ),
+            ),
+          ),
           PopupMenuButton<ListSort>(
             tooltip: tr("Sort list"),
             icon: const Icon(Icons.sort_rounded),

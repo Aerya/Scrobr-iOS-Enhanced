@@ -14,6 +14,12 @@ L’IPA disponible dans les **[Releases](https://github.com/Aerya/Scrobr-iOS-Enh
 
 **Demandes de films et de séries via Seerr ou SeerrCatalog, avec un serveur Scrob compatible.** Le bouton "Demander" utilise la destination activée sur votre serveur. [Scrob Arvio](https://github.com/Aerya/scrob-arvio) propose les deux connecteurs ; leur présence dans ce fork ne signifie pas qu'ils sont déjà disponibles dans Scrob officiel.
 
+## Scrobr 1.13.9
+
+- Le tableau de bord permet de réorganiser ou de masquer les sections de l'accueil. Les affichages en grille ou en liste se règlent séparément pour les films, les séries et les prochains épisodes.
+- L'historique peut se limiter à une série, une saison ou une liste. Après confirmation, vous pouvez marquer comme vus les épisodes déjà diffusés jusqu'à celui de votre choix.
+- Les réglages anti-spoilers permettent de masquer les informations des épisodes non vus et de les révéler temporairement sur leur fiche.
+
 ## Scrobr 1.13.6
 
 Cette mise à jour intègre les correctifs des menus déroulants de `material_ui` 1.13.0 et actualise `cached_network_image` en version 4.1.1 pour la mise en cache des affiches et des arrière-plans.

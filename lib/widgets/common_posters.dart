@@ -185,14 +185,17 @@ class MediaCard extends StatelessWidget {
     final type = item.s('type');
     final isEpisode = type == 'episode';
     final isPerson = type == 'person';
-    final posterPath = posterPathFor(item);
+    final watched = item.b('watched') || (item.d('play_count') ?? 0) > 0;
+    final display = isEpisode
+        ? EpisodeSpoilers(app.settings, watched: watched).visible(item)
+        : item;
+    final posterPath = posterPathFor(display);
     final url = app.imageUrl(posterPath, size: 'w342');
-    final rawTitle = item.s('title') ?? item.s('name') ?? '';
+    final rawTitle = display.s('title') ?? display.s('name') ?? '';
     final showTitle = item.s('show_title') ?? '';
     final title = isEpisode && showTitle.isNotEmpty ? showTitle : rawTitle;
     final year = yearOf(item.s('release_date') ?? item.s('first_air_date'));
-    final rating = item.d('tmdb_rating');
-    final watched = item.b('watched') || (item.d('play_count') ?? 0) > 0;
+    final rating = display.d('tmdb_rating');
 
     String subtitle = '';
     if (isEpisode) {
@@ -210,18 +213,40 @@ class MediaCard extends StatelessWidget {
       ].where((e) => e.isNotEmpty).join(' · ');
     }
 
+    final activate = selectable
+        ? onSelect
+        : (onTap ?? () => openMedia(context, item));
+    final canMarkWatched = onWatchToggle != null && !watched && !isPerson;
+    void markWatched() {
+      HapticFeedback.lightImpact();
+      onWatchToggle!.call();
+    }
+
     return Semantics(
       container: true,
       button: true,
-      label: subtitle.isEmpty ? title : '$title, $subtitle',
+      selected: selectable ? selected : null,
+      onTap: activate,
+      onLongPress: onLongPress,
+      customSemanticsActions: canMarkWatched
+          ? {
+              semantics.CustomSemanticsAction(label: tr("Mark watched")):
+                  markWatched,
+            }
+          : null,
+      label: [
+        title,
+        if (subtitle.isNotEmpty) subtitle,
+        if (rating != null && rating > 0 && !isPerson)
+          tr("Rating {0}", [fmtRating(rating)]),
+        if (watched && !isPerson) tr("Watched"),
+      ].join(', '),
       excludeSemantics: true,
       child: SizedBox(
         width: width,
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
-          onTap: selectable
-              ? onSelect
-              : (onTap ?? () => openMedia(context, item)),
+          onTap: activate,
           onLongPress: onLongPress,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -315,27 +340,31 @@ class MediaCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                  if (onWatchToggle != null && !watched && !isPerson)
+                  if (canMarkWatched)
                     Positioned(
-                      right: 6,
-                      bottom: 6,
+                      right: 0,
+                      bottom: 0,
+                      width: 48,
+                      height: 48,
                       child: Material(
-                        color: Colors.black.withValues(alpha: 0.7),
-                        shape: const CircleBorder(),
+                        type: MaterialType.transparency,
                         child: Tooltip(
                           message: tr("Mark watched"),
                           child: InkWell(
                             customBorder: const CircleBorder(),
-                            onTap: () {
-                              HapticFeedback.lightImpact();
-                              onWatchToggle!.call();
-                            },
-                            child: const Padding(
-                              padding: EdgeInsets.all(4),
-                              child: Icon(
-                                Icons.check_rounded,
-                                size: 18,
-                                color: Colors.white,
+                            onTap: markWatched,
+                            child: Center(
+                              child: Ink(
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.7),
+                                  shape: BoxShape.circle,
+                                ),
+                                padding: const EdgeInsets.all(4),
+                                child: const Icon(
+                                  Icons.check_rounded,
+                                  size: 18,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
                           ),

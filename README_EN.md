@@ -14,6 +14,12 @@ The IPA available in **[Releases](https://github.com/Aerya/Scrobr-iOS-Enhanced/r
 
 **Movie and TV show requests through Seerr or SeerrCatalog, with a compatible Scrob server.** The "Request" button uses the destination enabled on your server. [Scrob Arvio](https://github.com/Aerya/scrob-arvio) provides both connectors; their availability in this fork does not mean they are already included in official Scrob.
 
+## Scrobr 1.13.9
+
+- Use the dashboard to reorder or hide home sections. Choose grid or list views separately for movies, shows and Next Up.
+- Filter watch history by show, season or list. After confirmation, you can mark aired episodes as watched through the episode you select.
+- Spoiler settings let you hide details for unwatched episodes and temporarily reveal them on the episode page.
+
 ## Scrobr 1.13.6
 
 This update includes dropdown menu fixes from `material_ui` 1.13.0 and updates `cached_network_image` to 4.1.1 for poster and backdrop caching.

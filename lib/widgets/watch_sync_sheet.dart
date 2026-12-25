@@ -104,6 +104,7 @@ class _WatchSyncSheetState extends State<WatchSyncSheet> {
                       ),
                     ),
                     IconButton(
+                      tooltip: tr("Close"),
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.close_rounded),
                     ),
@@ -191,11 +192,11 @@ class _WatchSyncSheetState extends State<WatchSyncSheet> {
                         tr("Last batch · {0}", [
                           app.lastWatchSyncAt == null
                               ? '—'
-                              : fmtDateTime(
+                              : fmtAccountDateTime(
                                   app.lastWatchSyncAt!
                                       .toUtc()
                                       .toIso8601String(),
-                                  use24h: true,
+                                  app.settings,
                                 ),
                         ]),
                       ),
