@@ -48,13 +48,6 @@ advance it, and a stable build also upgrades a dev build of the same commit.
 Rebuilding the same tag keeps the code unchanged. Automatic installation
 also depends on your Android permissions and Obtainium settings.
 
-### Google Play
-
-Scrobr is publicly available on Google Play:
-[play.google.com/store/apps/details?id=com.dw.scrobr](https://play.google.com/store/apps/details?id=com.dw.scrobr).
-Install it like any other app; there is no group to join or tester sign-up.
-New versions are published on GitHub first and may reach Google Play later.
-
 ## Screenshots
 
 | Home | Calendar |
