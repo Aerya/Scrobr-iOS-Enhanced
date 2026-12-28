@@ -31,9 +31,9 @@ subsequent registrations keep the standard form.
 
 ## Install
 
-Install Scrobr from [Google Play](https://play.google.com/store/apps/details?id=com.dw.scrobr)
-or from GitHub Releases. Every version is built and published on GitHub first, as a universal APK plus per-ABI APKs:
+Download Scrobr from GitHub Releases, as a universal APK or per-ABI APKs:
 [github.com/driftywinds/scrobr/releases](https://github.com/driftywinds/scrobr/releases).
+It is also available on [Google Play](https://play.google.com/store/apps/details?id=com.dw.scrobr).
 
 ### Development builds
 
