@@ -27,12 +27,12 @@ subsequent registrations keep the standard form.
     alt="Get it on Obtanium"
     height="75">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/driftywinds/scrobr) [<img src="assets/google-play-badge.png"
     alt="Get it on Google Play"
-    height="75">](https://play.google.com/apps/testing/com.dw.scrobr)
+    height="75">](https://play.google.com/store/apps/details?id=com.dw.scrobr)
 
 ## Install
 
-**GitHub Releases are the primary distribution.** Every version is built and
-published there first, as a universal APK plus per-ABI APKs:
+Install Scrobr from [Google Play](https://play.google.com/store/apps/details?id=com.dw.scrobr)
+or from GitHub Releases. Every version is built and published on GitHub first, as a universal APK plus per-ABI APKs:
 [github.com/driftywinds/scrobr/releases](https://github.com/driftywinds/scrobr/releases).
 
 ### Development builds
@@ -48,26 +48,12 @@ advance it, and a stable build also upgrades a dev build of the same commit.
 Rebuilding the same tag keeps the code unchanged. Automatic installation
 also depends on your Android permissions and Obtainium settings.
 
-### Google Play (closed testing, optional)
+### Google Play
 
-Google Play is an **additional, optional** way to install Scrobr through a
-closed test that is open to everyone. GitHub builds still get new versions
-first; the Play build follows the closed-test rollout. To use Play, join the
-tester group first:
-
-1. Join the **scrobr-closed-testers** group at
-   [groups.google.com/g/scrobr-closed-testers](https://groups.google.com/g/scrobr-closed-testers).
-   The group address is `scrobr-closed-testers@googlegroups.com`; joining is open
-   to all.
-2. Open
-   [play.google.com/apps/testing/com.dw.scrobr](https://play.google.com/apps/testing/com.dw.scrobr)
-   and tap **Become a tester**.
-3. After signing up, use the Google Play download link shown on that page to
-   install Scrobr.
-
-Use the same Google account in Google Play that you used to join the group. If
-the app still shows as unavailable, wait a few minutes and reopen the testing
-link.
+Scrobr is publicly available on Google Play:
+[play.google.com/store/apps/details?id=com.dw.scrobr](https://play.google.com/store/apps/details?id=com.dw.scrobr).
+Install it like any other app; there is no group to join or tester sign-up.
+New versions are published on GitHub first and may reach Google Play later.
 
 ## Screenshots
 
