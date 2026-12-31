@@ -15,6 +15,7 @@ jobs:
       - run: flutter create --platforms=ios --org net.aerya --project-name scrobr --no-pub /tmp/scrobr-ios
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
+          retention-days: 3
           name: ios-project
           path: /tmp/scrobr-ios/ios
           include-hidden-files: true

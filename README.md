@@ -8,6 +8,8 @@ Je remercie **[driftywinds](https://github.com/driftywinds)** pour son travail s
 
 L’IPA disponible dans les **[Releases](https://github.com/Aerya/Scrobr-iOS-Enhanced/releases)** doit être **sideloadé sur iOS** avec par exemple SideStore, AltStore Classic ou Sideloadly. Conservez l’extension widget et les App Groups lors de l’installation.
 
+GitHub Actions conserve les builds de test pendant 3 jours. Les IPA publiés dans les Releases restent disponibles après ce délai.
+
 [Source des mises à jour AltStore et SideStore](https://raw.githubusercontent.com/Aerya/Scrobr-iOS-Enhanced/main/altstore.json)
 
 **Interface disponible en français et en anglais.** Choisissez la langue dans les paramètres de l’application, ou utilisez la langue du système.

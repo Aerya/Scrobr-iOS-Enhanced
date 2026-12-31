@@ -56,6 +56,7 @@ jobs:
           shasum -a 256 Scrobr.ipa > Scrobr.ipa.sha256
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
+          retention-days: 3
           name: scrobr-ios-unsigned
           path: |
             build/ipa/Scrobr.ipa
@@ -83,6 +84,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
+          retention-days: 3
           name: ios-test-results
           path: |
             build/ios-tests.xcresult
