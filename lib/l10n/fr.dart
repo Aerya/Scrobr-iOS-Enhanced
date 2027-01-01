@@ -322,6 +322,8 @@ const frenchMessages = <String, String>{
       "Supprimer \"{0}\" ? Cette action est irréversible.",
   "Delete comment?": "Supprimer le commentaire ?",
   "Delete connection?": "Supprimer la connexion ?",
+  "Remove the {0} connection \"{1}\"? Your watch history stays.":
+      "Supprimer la connexion {0} « {1} » ? Votre historique de visionnage est conservé.",
   "Delete entry": "Supprimer l’entrée",
   "Delete list": "Supprimer la liste",
   "Delete list?": "Supprimer la liste ?",

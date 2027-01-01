@@ -1,11 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scrobr/core/app_state.dart';
+import 'package:scrobr/core/theme.dart';
 import 'package:scrobr/screens/connections_screen.dart';
 
 class _ConnectionsState extends AppState {
   final puts = <Object?>[];
   final patches = <Object?>[];
+  final deletes = <String>[];
   List<Map<String, dynamic>> connections = [
     {'id': 5, 'type': 'jellyfin', 'name': 'Home', 'url': 'https://jf.example'},
   ];
@@ -58,6 +60,12 @@ class _ConnectionsState extends AppState {
     Map<String, dynamic>? query,
   ]) async {
     patches.add([path, body]);
+    return {};
+  }
+
+  @override
+  Future<dynamic> delete(String path, [Map<String, dynamic>? query]) async {
+    deletes.add(path);
     return {};
   }
 }
@@ -225,7 +233,10 @@ void main() {
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(state.patches, [
-      ['/auth/connections/6', {'ignore_unmatched': true}],
+      [
+        '/auth/connections/6',
+        {'ignore_unmatched': true},
+      ],
     ]);
   });
 
@@ -244,5 +255,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Silo on the Scrob web UI'), findsOneWidget);
     expect(find.text('Open web connections'), findsOneWidget);
+  });
+
+  testWidgets('delete dialog names the connection and acts only on confirm', (
+    tester,
+  ) async {
+    final state = _ConnectionsState()
+      ..server = 'https://scrob.example'
+      ..connections = [
+        {
+          'id': 9,
+          'type': 'plex',
+          'name': 'Living room',
+          'url': 'https://plex.example',
+        },
+      ];
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ScrobScope(notifier: state, child: const ConnectionsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Remove the Plex connection "Living room"? '
+        'Your watch history stays.',
+      ),
+      findsOneWidget,
+    );
+    // Only the dialog names the connection now; the list row does not.
+    expect(find.text('Living room'), findsOneWidget);
+    final label = tester.widget<Text>(
+      find.descendant(
+        of: find.widgetWithText(TextButton, 'Delete'),
+        matching: find.text('Delete'),
+      ),
+    );
+    expect(label.style?.color, kDanger);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(state.deletes, isEmpty);
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(state.deletes, ['/auth/connections/9']);
   });
 }

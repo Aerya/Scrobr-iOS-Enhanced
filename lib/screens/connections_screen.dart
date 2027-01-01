@@ -49,19 +49,13 @@ Map<String, dynamic> librarySelectionBody(
 ) {
   final plex = connection.s('type') == 'plex';
   final field = plex ? 'library_keys' : 'library_ids';
-  return {
-    field: keys.toList(),
-  };
+  return {field: keys.toList()};
 }
 
 /// Whether the server offers libraries to choose from for [connection].
 /// Nuvio, Stremio and Arvio return no libraries.
 bool hasLibraryPicker(Map<String, dynamic> connection) =>
-    !const {
-      'nuvio',
-      'stremio',
-      'arvio',
-    }.contains(connection.s('type'));
+    !const {'nuvio', 'stremio', 'arvio'}.contains(connection.s('type'));
 
 class ConnectionsScreen extends StatefulWidget {
   const ConnectionsScreen({super.key});
@@ -87,7 +81,11 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
     return asMaps(asMap(data)['connections']);
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Future<void> _openWeb() async {
     final app = ScrobScope.of(context);
@@ -316,19 +314,27 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
     }
   }
 
-  Future<void> _delete(int id) async {
+  Future<void> _delete(Map<String, dynamic> connection) async {
+    final id = connection.i('id');
+    if (id == null) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(tr("Delete connection?")),
+        content: Text(
+          tr("Remove the {0} connection \"{1}\"? Your watch history stays.", [
+            connectionTypeLabel(connection),
+            connection.s('name') ?? connection.s('url') ?? '',
+          ]),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: Text(tr("Cancel")),
           ),
-          FilledButton(
+          TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(tr("Delete")),
+            child: Text(tr("Delete"), style: const TextStyle(color: kDanger)),
           ),
         ],
       ),
@@ -467,7 +473,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
                             if (value == 'full') _sync(id, full: true);
                             if (value == 'push') _push(id);
                             if (value == 'libraries') _libraries(connection);
-                            if (value == 'delete') _delete(id);
+                            if (value == 'delete') _delete(connection);
                           },
                           itemBuilder: (_) => [
                             PopupMenuItem(
