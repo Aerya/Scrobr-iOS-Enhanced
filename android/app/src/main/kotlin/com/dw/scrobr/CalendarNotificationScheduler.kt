@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import androidx.core.app.NotificationManagerCompat
 import androidx.work.Configuration
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
@@ -306,6 +307,26 @@ object CalendarNotificationScheduler {
         val scheduled = CalendarNotificationStore.scheduled(context)
         for (alarm in scheduled.values) cancelAlarm(context, alarm)
         CalendarNotificationStore.clearScheduled(context)
+    }
+
+    /**
+     * Forgets every release reminder that belongs to the current account:
+     * pending alarms, posted notifications, stored entries and the cached
+     * calendar. Notification settings stay untouched. Called on sign-out,
+     * account switch and an expired sign-in so one account's releases cannot
+     * be shown as another's.
+     */
+    fun clearEntries(context: Context) {
+        val ids = CalendarNotificationStore.notificationIds(context)
+        cancelAllAlarms(context)
+        val notifications = NotificationManagerCompat.from(context)
+        for (id in ids) notifications.cancel(id)
+        CalendarNotificationStore.clearEntries(context)
+        NotificationLog.add(
+            context,
+            "scheduler",
+            "cleared reminders notifications=${ids.size}",
+        )
     }
 
     /** Schedules a test through the real alarm receiver. Returns the fire time. */

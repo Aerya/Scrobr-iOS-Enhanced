@@ -10,7 +10,7 @@ import java.net.URL
 /** Minimal authenticated Scrob client used by the background worker. */
 object CalendarServerApi {
     private const val GATE_KEY = "scrob-native-client"
-    private const val CACHE_KEY = "flutter.scrobr_notification_calendar_cache"
+    const val CACHE_KEY = "flutter.scrobr_notification_calendar_cache"
     private const val REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000L
 
     private data class Config(

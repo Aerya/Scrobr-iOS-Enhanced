@@ -1,11 +1,33 @@
 import 'package:material_ui/material_ui.dart' hide Text;
 
+import '../core/accounts.dart';
 import '../core/allo_typography.dart';
 import '../core/app_state.dart';
 import '../core/friendly_error.dart';
 import '../core/theme.dart';
 import '../l10n/strings.dart';
 import 'common.dart';
+
+/// Server host, plus a short credential tag when two rows on the same server
+/// would otherwise look identical (several API keys, which have no user id or
+/// profile name). The tag is a non-secret fingerprint, never the key.
+String accountSheetSubtitle(SavedAccount account, List<SavedAccount> all) {
+  final host = Uri.tryParse(account.server)?.host ?? account.server;
+  if (account.userId != null) return host;
+  final sameHost = all
+      .where(
+        (other) =>
+            other.userId == null &&
+            other.name == account.name &&
+            (Uri.tryParse(other.server)?.host ?? other.server) == host,
+      )
+      .length;
+  if (sameHost < 2) return host;
+  final key = account.key;
+  final digest = key.contains('|key-') ? key.split('|key-').last : '';
+  final short = digest.length >= 4 ? digest.substring(0, 4) : digest;
+  return short.isEmpty ? host : '$host · ${tr("Key {0}", [short])}';
+}
 
 /// Shared account switcher used by the shell, Settings and Profile. Keeping it
 /// in one place makes the action discoverable instead of long-press-only.
@@ -37,9 +59,7 @@ Future<void> showAccountSwitcher(BuildContext context) async {
                 size: 38,
               ),
               title: Text(account.name),
-              subtitle: Text(
-                Uri.tryParse(account.server)?.host ?? account.server,
-              ),
+              subtitle: Text(accountSheetSubtitle(account, app.accounts)),
               trailing: account.key == app.currentAccountKey
                   ? Icon(Icons.check_rounded, color: kAccent)
                   : null,
