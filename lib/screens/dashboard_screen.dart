@@ -270,7 +270,7 @@ class _EpisodeHeroState extends State<_EpisodeHero> {
                 if (upNextLabel != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 2),
-                    child: TagChip(label: upNextLabel),
+                    child: NextUpStatusLine(label: upNextLabel),
                   ),
                 TextButton.icon(
                   icon: const Icon(Icons.check_circle_outline),

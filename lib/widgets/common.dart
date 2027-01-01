@@ -526,6 +526,31 @@ class TagChip extends StatelessWidget {
   }
 }
 
+/// Small gold status line shown above a title ("New season", "Season
+/// finale"). It stays on one line and shortens with an ellipsis instead of
+/// wrapping, so it never makes a row taller.
+class NextUpStatusLine extends StatelessWidget {
+  const NextUpStatusLine({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    Localizations.localeOf(context);
+    return Text(
+      label,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      style: kInfoText.copyWith(
+        color: kAccentSoft,
+        fontWeight: FontWeight.w700,
+        height: 1.2,
+      ),
+    );
+  }
+}
+
 /// Pulsing placeholder block used by skeleton loaders.
 class SkeletonBox extends StatefulWidget {
   const SkeletonBox({super.key, this.width, this.height, this.radius = 10});
