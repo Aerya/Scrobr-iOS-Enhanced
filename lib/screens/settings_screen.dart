@@ -96,6 +96,12 @@ class _SettingsScreenState extends State<SettingsScreen>
   bool _exporting = false;
   bool _importing = false;
 
+  /// Data export needs a password session: Scrob's `GET /export/data` takes
+  /// only a session token (the middleware goes through `require_auth`), so an
+  /// API key gets a 401. The tile explains that instead of letting the
+  /// request fail, and never sends it.
+  static bool canExport(bool apiKeyMode) => !apiKeyMode;
+
   Future<void> _importData() async {
     final picked = await FilePicker.pickFile(
       type: FileType.custom,
@@ -241,6 +247,7 @@ class _SettingsScreenState extends State<SettingsScreen>
   }
 
   Future<void> _exportData() async {
+    if (!canExport(ScrobScope.of(context).isApiKeyMode)) return;
     setState(() => _exporting = true);
     File? file;
     try {
@@ -1040,7 +1047,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   SizedBox(height: 8),
                   Text(
                     tr(
-                      "Account settings, connections and integrations need a password login. You can still browse, track and use the web UI.",
+                      "Account settings, connections, integrations and data export need a password login. You can still browse, track and use the web UI.",
                     ),
                     style: TextStyle(fontSize: 12, color: kMuted, height: 1.4),
                   ),
@@ -1142,10 +1149,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   title: Text(tr("API key")),
                   subtitle: Text(
                     _showKey ? (me.s('api_key') ?? '') : '••••••••••••••••',
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 11,
-                    ),
+                    style: kInfoText.copyWith(fontFamily: 'monospace'),
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1185,10 +1189,13 @@ class _SettingsScreenState extends State<SettingsScreen>
                   leading: const Icon(Icons.archive_outlined),
                   title: Text(tr("Export my data")),
                   subtitle: Text(
-                    tr(
-                      "ZIP of history, ratings, collection, lists and comments",
-                    ),
+                    canExport(app.isApiKeyMode)
+                        ? tr(
+                            "ZIP of history, ratings, collection, lists and comments",
+                          )
+                        : tr("Sign in with a password to export"),
                   ),
+                  enabled: canExport(app.isApiKeyMode),
                   trailing: _exporting
                       ? const SizedBox(
                           width: 18,
@@ -1196,7 +1203,9 @@ class _SettingsScreenState extends State<SettingsScreen>
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.ios_share_rounded),
-                  onTap: _exporting ? null : _exportData,
+                  onTap: _exporting || !canExport(app.isApiKeyMode)
+                      ? null
+                      : _exportData,
                 ),
                 ListTile(
                   leading: const Icon(Icons.unarchive_outlined),
@@ -1712,11 +1721,9 @@ class _Section extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             title.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 11,
+            style: kSecondaryText.copyWith(
               fontWeight: FontWeight.w800,
               letterSpacing: 1.3,
-              color: kMuted,
             ),
           ),
         ],

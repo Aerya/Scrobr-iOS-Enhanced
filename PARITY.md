@@ -73,6 +73,12 @@ widgets also fall back to the public TMDB/TVDB URL if the proxy fails.
   by the next export or app start; the newest copy is kept for the share
   target that may still be reading it. Only `scrob-export-*.zip` and
   `scrob_backup_*.bak` copies are ever deleted.
+- Export needs a password session: the proxy's `/api/proxy/export/data`
+  checks the session token only, so an API key never reaches the route. The
+  export tile lives in the Account section, which API-key sessions do not see;
+  the API-key card says data export needs a password login, and the export
+  guard in the settings screen refuses an API-key session before any request
+  is sent. A 401 never signs the user out.
 - Native import: `.zip` picker → `POST /export/import`.
 - On 2.43.2, new Scrob exports include dropped shows and movies. Android
   requests watched-data import, which also restores those entries when present.

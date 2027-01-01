@@ -36,7 +36,7 @@ const frenchMessages = <String, String>{
   "Account created. Check your email if validation is on.":
       "Compte créé. Consultez vos e-mails si une validation est requise.",
   "Account email": "Adresse e-mail du compte",
-  "Account settings, connections and integrations need a password login. You can still browse, track and use the web UI.": "Les paramètres du compte, connexions et intégrations nécessitent une connexion par mot de passe. Vous pouvez toujours parcourir les contenus, les suivre et utiliser l’interface web.",
+  "Account settings, connections, integrations and data export need a password login. You can still browse, track and use the web UI.": "Les paramètres du compte, connexions, intégrations et l’export des données nécessitent une connexion par mot de passe. Vous pouvez toujours parcourir les contenus, les suivre et utiliser l’interface web.",
   "Accounts": "Comptes",
   "Action": "Action",
   "Action & Adventure": "Action et aventure",
@@ -892,6 +892,8 @@ const frenchMessages = <String, String>{
   "Shuffle Next Up": "Mélanger À suivre",
   "Sign in": "Se connecter",
   "Sign in to another Scrob account": "Se connecter à un autre compte Scrob",
+  "Sign in with a password to export":
+      "Connectez-vous avec un mot de passe pour exporter",
   "Sign in with an admin account to use these tools.":
       "Connectez-vous avec un compte administrateur pour utiliser ces outils.",
   "Sign out": "Se déconnecter",
