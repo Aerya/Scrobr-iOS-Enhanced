@@ -94,3 +94,58 @@ Future<Set<int>> _deleteEventsIndividually(AppState app, List<int> ids) async {
   }
   return failed;
 }
+
+/// What a bulk redate did. [unsupported] is true when the server has no
+/// /history/events/redate endpoint (404/405, older than Scrob 2.45); nothing
+/// was changed in that case.
+class HistoryEventsRedateResult {
+  const HistoryEventsRedateResult({
+    required this.total,
+    required this.failed,
+    required this.unsupported,
+  });
+
+  final int total;
+  final Set<int> failed;
+  final bool unsupported;
+
+  int get updated => total - failed.length;
+}
+
+/// Moves the selected history events to [watchedAt] in UTC with
+/// POST /history/events/redate, in chunks of at most [limit] ids. A 404/405
+/// from an older server stops at once and reports [unsupported] (nothing was
+/// changed; there is no per-item fallback for redating). Any other failure
+/// leaves that chunk's ids in [failed] and keeps going with the next chunk.
+Future<HistoryEventsRedateResult> redateHistoryEvents(
+  AppState app,
+  Iterable<int> ids,
+  DateTime watchedAt, {
+  int limit = historyEventsBulkLimit,
+}) async {
+  final all = ids.toList();
+  final failed = <int>{};
+  final stamp = watchedAt.toUtc().toIso8601String();
+  for (final chunk in chunkHistoryEventIds(all, limit: limit)) {
+    try {
+      await app.post('/history/events/redate', {
+        'ids': chunk,
+        'watched_at': stamp,
+      });
+    } catch (error) {
+      if (isMissingHistoryBulkEndpoint(error)) {
+        return HistoryEventsRedateResult(
+          total: all.length,
+          failed: {...failed, ...all},
+          unsupported: true,
+        );
+      }
+      failed.addAll(chunk);
+    }
+  }
+  return HistoryEventsRedateResult(
+    total: all.length,
+    failed: failed,
+    unsupported: false,
+  );
+}

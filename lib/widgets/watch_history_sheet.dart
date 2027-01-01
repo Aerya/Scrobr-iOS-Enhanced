@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart' hide Text;
 import '../core/actions.dart';
 import '../core/allo_typography.dart';
 import '../core/app_state.dart';
-import '../core/app_time.dart';
 import '../core/format.dart';
 import '../l10n/strings.dart';
+import 'past_time_picker.dart';
 
 enum _Choice { now, dated, unwatch }
 
@@ -94,24 +94,8 @@ Future<bool> watchFromDetail(
   }
   DateTime? timestamp;
   if (choice == _Choice.dated) {
-    final now = AppTime.now();
-    final date = await showDatePicker(
-      context: context,
-      initialDate: now,
-      firstDate: DateTime(1900),
-      lastDate: now,
-    );
-    if (!context.mounted || date == null) return false;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(now),
-    );
-    if (!context.mounted || time == null) return false;
-    timestamp = AppTime.wallTime(date, time.hour, time.minute);
-    if (timestamp.isAfter(AppTime.now())) {
-      showSnack(context, tr("Choose a time in the past"));
-      return false;
-    }
+    timestamp = await pickPastDateTime(context);
+    if (!context.mounted || timestamp == null) return false;
   }
   return toggleWatched(context, media, target: true, watchedAt: timestamp);
 }

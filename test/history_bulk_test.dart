@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:scrobr/core/api.dart';
 import 'package:scrobr/core/app_state.dart';
 import 'package:scrobr/core/theme.dart';
-
+import 'package:scrobr/l10n/strings.dart';
 import 'package:scrobr/screens/history_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -92,6 +92,7 @@ void main() {
   ) async {
     final state = await _open(tester);
     await _select(tester, 2);
+    expect(find.text('Change date'), findsOneWidget);
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(find.text('Delete 2 entries?'), findsOneWidget);
@@ -128,6 +129,7 @@ void main() {
     expect(state.deletes, isEmpty);
     expect(state.historyBumps, 1);
     expect(find.text('Deleted 2 entries'), findsOneWidget);
+    expect(find.text('Change date'), findsNothing);
   });
 
   testWidgets(
@@ -146,6 +148,7 @@ void main() {
       expect(state.deletes, ['/history/event/1']);
       expect(find.text('Deleted 1 of 2 entries'), findsOneWidget);
       expect(find.text('1 selected'), findsOneWidget);
+      expect(find.text('Change date'), findsOneWidget);
     },
   );
 
@@ -177,5 +180,66 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(state.deletes, ['/history/event/1', '/history/event/2']);
     expect(find.text('Deleted 2 entries'), findsOneWidget);
+    expect(find.text('Change date'), findsNothing);
+  });
+
+  testWidgets('Change date opens the pickers and posts the bulk redate', (
+    tester,
+  ) async {
+    final state = await _open(tester);
+    await _select(tester, 2);
+    await tester.tap(find.text('Change date'));
+    await tester.pumpAndSettle();
+    // The date picker is open; confirm it.
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerDialog), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(state.posts, hasLength(1));
+    final (path, body) = state.posts.single;
+    expect(path, '/history/events/redate');
+    final map = body as Map;
+    expect(map['ids'], [1, 2]);
+    expect(map['watched_at'], isA<String>());
+    expect(map['watched_at'] as String, endsWith('Z'));
+    expect(state.historyBumps, 1);
+    expect(find.text('Changed the date of 2 entries'), findsOneWidget);
+  });
+
+  testWidgets(
+    'an older server is told it needs Scrob 2.45 and nothing changes',
+    (tester) async {
+      final state = await _open(tester)
+        ..bulkErrors['/history/events/redate'] = ApiException(405, 'no');
+      await _select(tester, 2);
+      await tester.tap(find.text('Change date'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(state.posts, isEmpty);
+      expect(state.historyBumps, 0);
+      expect(find.text('2 selected'), findsOneWidget);
+      expect(
+        find.text('Changing dates needs Scrob 2.45 or later.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  test('the French catalog covers the new strings', () {
+    AppStrings.languageCode = 'fr';
+    expect(tr('Change date'), 'Changer la date');
+    expect(
+      tr('Changing dates needs Scrob 2.45 or later.'),
+      'Le changement de date nécessite Scrob 2.45 ou une version ultérieure.',
+    );
+    expect(tr('Delete {0} entries?', [3]), 'Supprimer 3 entrées ?');
+    AppStrings.languageCode = 'en';
   });
 }

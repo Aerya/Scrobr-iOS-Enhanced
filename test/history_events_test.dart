@@ -139,4 +139,55 @@ void main() {
     expect(result.failed, {1, 2});
     expect(result.deleted, 0);
   });
+
+  test('redate moves ids in chunks with a UTC timestamp', () async {
+    final state = _EventsState();
+    addTearDown(state.dispose);
+    final when = DateTime.utc(2026, 2, 3, 4, 5, 6);
+    final result = await redateHistoryEvents(state, [
+      for (var i = 1; i <= 1001; i++) i,
+    ], when);
+    expect(result.updated, 1001);
+    expect(result.failed, isEmpty);
+    expect(result.unsupported, isFalse);
+    final bodies = state.posts.map((p) => p.$2 as Map).toList();
+    expect(bodies.map((b) => (b['ids'] as List).length), [1000, 1]);
+    expect(bodies.first['watched_at'], '2026-02-03T04:05:06.000Z');
+    expect(state.posts.map((p) => p.$1).toSet(), {'/history/events/redate'});
+  });
+
+  test(
+    'redate on an older server changes nothing and says unsupported',
+    () async {
+      final state = _EventsState()
+        ..postErrorsByPath = {
+          '/history/events/redate': ApiException(404, 'no'),
+        };
+      addTearDown(state.dispose);
+      final result = await redateHistoryEvents(state, [
+        1,
+        2,
+      ], DateTime.utc(2026));
+      expect(result.unsupported, isTrue);
+      expect(result.failed, {1, 2});
+      expect(result.updated, 0);
+    },
+  );
+
+  test(
+    'a failed redate chunk keeps its ids and the next chunk still runs',
+    () async {
+      final state = _EventsState()..failingIds = {1};
+      addTearDown(state.dispose);
+      final result = await redateHistoryEvents(
+        state,
+        [1, 2],
+        DateTime.utc(2026),
+        limit: 1,
+      );
+      expect(result.unsupported, isFalse);
+      expect(result.failed, {1});
+      expect(result.updated, 1);
+    },
+  );
 }

@@ -1191,4 +1191,9 @@ const frenchMessages = <String, String>{
   "A queued watch was rejected by the server and removed.": "Un visionnage en attente a été refusé par le serveur et a été retiré de la file.",
   "{0} queued watches were rejected by the server and removed.": "{0} visionnages en attente ont été refusés par le serveur et ont été retirés de la file.",
   "Delete {0} entries?": "Supprimer {0} entrées ?",
+  "Change date": "Changer la date",
+  "Changing dates needs Scrob 2.45 or later.":
+      "Le changement de date nécessite Scrob 2.45 ou une version ultérieure.",
+  "Changed the date of {0} entries": "{0} entrées modifiées",
+  "Changed the date of {0} of {1} entries": "{0} entrées modifiées sur {1}",
 };

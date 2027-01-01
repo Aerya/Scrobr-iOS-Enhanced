@@ -127,6 +127,10 @@ also depends on your Android permissions and Obtainium settings.
   states the count; they go in chunks of up to 1000, with an older server
   falling back to per-entry deletes. Entries that could not be deleted stay
   selected and the result reports both counts.
+  In selection mode, **Change date** opens the usual date and time pickers
+  and moves the selected entries to that time in one request per 1000 ids.
+  Servers older than Scrob 2.45 do not have that endpoint: the app says so
+  and changes nothing.
   On Scrob 2.41+, open Watch history from show and season menus or the
   history button on a list to search just that selection.
   From a regular episode, confirm **Mark watched through this episode** to

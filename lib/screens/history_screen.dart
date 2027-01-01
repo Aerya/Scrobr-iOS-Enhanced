@@ -15,6 +15,7 @@ import '../core/nav.dart';
 import '../core/theme.dart';
 import '../l10n/strings.dart';
 import '../widgets/common.dart';
+import '../widgets/past_time_picker.dart';
 import '../widgets/swipe_pages.dart';
 
 void openScopedHistory(BuildContext context, HistoryScope scope) {
@@ -249,6 +250,45 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
+  /// Moves the selected entries to one new date and time, chosen with the
+  /// app's usual date/time pickers. Only servers from Scrob 2.45 have the
+  /// bulk redate endpoint; older ones change nothing and say so.
+  Future<void> _changeSelectedDate() async {
+    final ids = _selected.toList();
+    if (ids.isEmpty) return;
+    final when = await pickPastDateTime(context);
+    if (!mounted || when == null) return;
+    final app = ScrobScope.read(context);
+    final result = await redateHistoryEvents(app, ids, when);
+    if (!mounted) return;
+    if (result.unsupported) {
+      showSnack(context, tr("Changing dates needs Scrob 2.45 or later."));
+      return;
+    }
+    if (result.updated > 0) app.bumpHistory();
+    setState(() {
+      if (result.failed.isEmpty) {
+        _selecting = false;
+        _selected.clear();
+      } else {
+        // Keep the entries that could not be moved selected for a retry.
+        _selected
+          ..clear()
+          ..addAll(result.failed);
+      }
+    });
+    _reload();
+    showSnack(
+      context,
+      result.failed.isEmpty
+          ? tr("Changed the date of {0} entries", [result.updated])
+          : tr("Changed the date of {0} of {1} entries", [
+              result.updated,
+              result.total,
+            ]),
+    );
+  }
+
   Future<void> _confirmUnwatch(Map<String, dynamic> media) async {
     final title = media.s('show_title') ?? media.s('title') ?? tr("this title");
     final ok = await showDialog<bool>(
@@ -356,6 +396,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 children: [
                   Text(tr("{0} selected", [_selected.length])),
                   const Spacer(),
+                  TextButton(
+                    onPressed: _selected.isEmpty ? null : _changeSelectedDate,
+                    child: Text(tr("Change date")),
+                  ),
                   TextButton(
                     onPressed: _selected.isEmpty ? null : _deleteSelected,
                     child: Text(tr("Delete")),
