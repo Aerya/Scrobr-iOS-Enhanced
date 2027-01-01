@@ -111,7 +111,8 @@ also depends on your Android permissions and Obtainium settings.
 - Screen readers can open or select media cards, hear ratings and watched
   status, and use the available long-press and Mark watched actions.
 - The Mark watched shortcut on posters has a 48 × 48 logical pixel tap target.
-- Actions: mark watched/unwatched (item, season or show), 1–10 ratings,
+- Actions: mark watched/unwatched (item, season or show; season actions use the
+  episode order currently shown), 1–10 ratings,
   comments with spoilers, Trakt community comments (when enabled), add to list,
   collect/request, drop/undrop, rewatch, trailer launch and timed manual
   watching sessions.

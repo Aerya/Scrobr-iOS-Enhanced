@@ -165,6 +165,7 @@ class _SeasonScreenState extends State<SeasonScreen> {
       context,
       widget.showTmdbId,
       widget.seasonNumber,
+      episodeOrder: _cached?.s('episode_order'),
     );
     if (done) _reload();
   }
@@ -550,6 +551,7 @@ class _SeasonScreenState extends State<SeasonScreen> {
                                 context,
                                 widget.showTmdbId,
                                 widget.seasonNumber,
+                                episodeOrder: season.s('episode_order'),
                               );
                               if (ok) _reload();
                             },

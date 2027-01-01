@@ -7,6 +7,7 @@ import 'allo_typography.dart';
 import 'app_state.dart';
 import 'format.dart';
 import 'friendly_error.dart';
+import 'season_collect.dart';
 import 'theme.dart';
 import 'watch_sync.dart';
 
@@ -452,13 +453,18 @@ Future<bool> toggleCollect(
 Future<bool> markSeasonWatched(
   BuildContext context,
   int showTmdbId,
-  int seasonNumber,
-) async {
+  int seasonNumber, {
+  String? episodeOrder,
+}) async {
   try {
-    await ScrobScope.read(context).post('/history/season', {
-      'series_tmdb_id': showTmdbId,
-      'season_number': seasonNumber,
-    });
+    await ScrobScope.read(context).post(
+      '/history/season',
+      seasonCollectBody(
+        seriesTmdbId: showTmdbId,
+        seasonNumber: seasonNumber,
+        episodeOrder: episodeOrder,
+      ),
+    );
     ScrobScope.read(context).bumpHistory();
     showSnack(context, tr("Season marked watched"));
     return true;
@@ -471,13 +477,18 @@ Future<bool> markSeasonWatched(
 Future<bool> unmarkSeasonWatched(
   BuildContext context,
   int showTmdbId,
-  int seasonNumber,
-) async {
+  int seasonNumber, {
+  String? episodeOrder,
+}) async {
   try {
-    await ScrobScope.read(context).delete('/history/season', {
-      'series_tmdb_id': showTmdbId,
-      'season_number': seasonNumber,
-    });
+    await ScrobScope.read(context).delete(
+      '/history/season',
+      seasonUncollectQuery(
+        seriesTmdbId: showTmdbId,
+        seasonNumber: seasonNumber,
+        episodeOrder: episodeOrder,
+      ),
+    );
     ScrobScope.read(context).bumpHistory();
     showSnack(context, tr("Season marked unwatched"));
     return true;
