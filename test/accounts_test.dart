@@ -48,7 +48,7 @@ void main() {
     expect(decoded.single.apiKey, 'old-key');
   });
 
-  test('account identity prefers the user id and falls back to the name', () {
+  test('account identity prefers the user id and digests API keys', () {
     const user = SavedAccount(
       server: 'https://one.test',
       name: 'One',
@@ -62,7 +62,26 @@ void main() {
     );
 
     expect(user.key, 'https://one.test|7');
-    expect(apiKey.key, 'https://one.test|API key');
+    // An API-key account is named by a digest of the key, never the raw key.
+    expect(
+      apiKey.key,
+      accountIdentity(server: 'https://one.test', apiKey: 'key'),
+    );
+    expect(apiKey.key, matches(r'^https://one\.test\|key-[0-9a-f]{16}$'));
+    // A stored digest id wins over the name fallback.
+    expect(
+      const SavedAccount(
+        server: 'https://one.test',
+        name: 'API key',
+        accountId: 'https://one.test|key-0123456789abcdef',
+      ).key,
+      'https://one.test|key-0123456789abcdef',
+    );
+    // Rows saved before digests keep their legacy name-based id for migration.
+    expect(
+      const SavedAccount(server: 'https://one.test', name: 'Legacy').key,
+      'https://one.test|Legacy',
+    );
   });
 
   test('malformed account data is ignored', () {

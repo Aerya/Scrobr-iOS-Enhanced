@@ -10,6 +10,15 @@ Future<void>? _fetchInFlight;
 String? _lastSignature;
 DateTime? _lastSyncAt;
 
+/// Forgets the last sync so the next account's calendar is pushed straight
+/// away instead of being skipped as unchanged. Called when the session ends,
+/// an account is added or switched, or the sign-in expires.
+void resetCalendarNotificationSync() {
+  _lastSignature = null;
+  _lastSyncAt = null;
+  _fetchInFlight = null;
+}
+
 /// Pulls the complete merged calendar (server rows plus followed titles the
 /// server omits) and hands a 14-day plan to the native scheduler.
 ///
@@ -56,7 +65,7 @@ Future<void> syncCalendarNotificationsForApp(
       );
       return;
     } finally {
-      _fetchInFlight = null;
+      if (identical(_fetchInFlight, future)) _fetchInFlight = null;
     }
   }
 

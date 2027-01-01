@@ -62,6 +62,30 @@ void main() {
     );
   });
 
+  test('media-image URLs never carry the real API key', () {
+    final state = AppState(initialServer: 'https://example.test')
+      ..apiKey = 'real-api-key';
+
+    final poster = state.imageHeaders(
+      'https://example.test/api/proxy/media/image/w500/poster.jpg',
+    );
+    expect(poster, isNotNull);
+    expect(poster?['X-Api-Key'], isNot('real-api-key'));
+    expect(poster?['X-Api-Key'], isNotNull);
+    expect(poster?.containsKey('Authorization') ?? false, isFalse);
+
+    final tvdb = state.imageHeaders(
+      'https://example.test/api/proxy/media/image/tvdb/banners/x.jpg',
+    );
+    expect(tvdb?['X-Api-Key'], isNot('real-api-key'));
+
+    // Avatars keep the key; only the media-image endpoint drops it.
+    final avatar = state.imageHeaders(
+      'https://example.test/api/proxy/profile/avatar/1',
+    );
+    expect(avatar?['X-Api-Key'], 'real-api-key');
+  });
+
   test('avatar URLs are cache-busted after a change', () {
     final state = AppState(initialServer: 'https://example.test');
 

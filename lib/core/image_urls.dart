@@ -60,15 +60,18 @@ class ImageUrls {
   }
 
   /// Headers for own-proxy images. The media-image endpoint requires a JWT
-  /// even though posters contain no private data. Dart's HttpClient strips
-  /// Authorization/Cookie on cross-origin redirects, so the header cannot leak
-  /// when the proxy 302s to image.tmdb.org.
+  /// even though posters contain no private data, and it does not accept an
+  /// API key either: sending the real key there only exposes it to the image
+  /// CDN on a 302 redirect. Media-image URLs therefore get the bearer token
+  /// and the public gate key, never the API key.
   Map<String, String>? headers(String? value) {
     if (!hasServer() || value == null || !value.startsWith(proxyUrl())) {
       return null;
     }
     final session = token();
-    final key = apiKey();
+    final isMedia =
+        Uri.tryParse(value)?.path.contains('/media/image/') ?? false;
+    final key = isMedia ? null : apiKey();
     return {
       if (session != null) 'Authorization': 'Bearer $session',
       'X-Api-Key': (key != null && key.isNotEmpty) ? key : gateKey,

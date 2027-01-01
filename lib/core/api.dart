@@ -18,12 +18,62 @@ dynamic _decodeJsonBytes(Uint8List bytes) {
   }
 }
 
+int _defaultPort(String scheme) => scheme == 'https' ? 443 : 80;
+
+bool _sameOrigin(Uri a, Uri b) {
+  final schemeA = a.scheme.toLowerCase();
+  final schemeB = b.scheme.toLowerCase();
+  final portA = a.hasPort ? a.port : _defaultPort(schemeA);
+  final portB = b.hasPort ? b.port : _defaultPort(schemeB);
+  return schemeA == schemeB &&
+      a.host.toLowerCase() == b.host.toLowerCase() &&
+      portA == portB;
+}
+
+/// Maximum redirects followed for one GET request.
+const maxApiRedirects = 5;
+
+const _credentialHeaders = {'authorization', 'x-api-key'};
+
+/// What a redirect from [current] to [target] means for the session
+/// credentials. Same scheme, host and effective port keeps them; a same-host,
+/// same-port http -> https upgrade carries them over TLS; a same-host https
+/// -> http downgrade is refused; anything else (another host or port) is
+/// followed without Authorization and X-Api-Key.
+String classifyRedirect(Uri current, Uri target) {
+  final from = current.scheme.toLowerCase();
+  final to = target.scheme.toLowerCase();
+  final sameHost = current.host.toLowerCase() == target.host.toLowerCase();
+  final fromPort = current.hasPort ? current.port : _defaultPort(from);
+  final toPort = target.hasPort ? target.port : _defaultPort(to);
+  if (from == 'https' && to == 'http') return redirectRefuse;
+  if (from == to && sameHost && fromPort == toPort) return redirectKeep;
+  // The common plain-http deploy redirects to its https twin on port 443.
+  if (from == 'http' &&
+      to == 'https' &&
+      sameHost &&
+      fromPort == 80 &&
+      toPort == 443) {
+    return redirectUpgrade;
+  }
+  return redirectStrip;
+}
+
+const redirectKeep = 'keep';
+const redirectUpgrade = 'upgrade-https';
+const redirectStrip = 'strip-credentials';
+const redirectRefuse = 'refuse-downgrade';
+
 class ApiException implements Exception {
   ApiException(this.status, this.message, [this.path = '']);
 
   final int status;
   final String message;
   final String path;
+
+  /// A refused redirect or an exhausted redirect budget is a policy outcome,
+  /// not a transient transport failure, so it is never retried.
+  bool retryable = true;
 
   bool get isUnauthorized => status == 401;
 
@@ -63,10 +113,117 @@ class ApiClient {
   /// Completes a request and gives every transport failure the same
   /// [ApiException] shape, so `getBytes`/multipart callers see the same errors
   /// as JSON verbs instead of raw SocketException/TimeoutException.
+  ///
+  /// Redirects are never left to the transport: Dart strips Authorization on
+  /// cross-origin redirects but not X-Api-Key, so the API key would follow a
+  /// 302 to another host. GET requests follow up to [maxApiRedirects]
+  /// redirects here. Credentials are sent only while every hop stays on the
+  /// original origin, or is the same host upgraded from http to https at the
+  /// same port; any other target is followed with no Authorization and no
+  /// X-Api-Key, and https -> http is refused. Other methods keep the old
+  /// behaviour: a 3xx is returned and surfaces as an error.
   Future<http.Response> _response(http.BaseRequest request) async {
+    final origin = request.url;
+    // The origin later same-origin hops are compared against. A same-host
+    // http -> https upgrade makes the upgraded origin the trusted one, so
+    // later https redirects on that host keep their credentials.
+    var trustedOrigin = origin;
+    final method = request.method;
+    final canFollow = method == 'GET' || method == 'HEAD';
+    // Whether the next hop may carry this client's credentials. It stays true
+    // while every hop is the original origin or a same-host upgrade of it to
+    // https; once a hop has gone anywhere else it is false for the rest of
+    // the chain.
+    var credentialed = true;
+    var current = request;
+    for (var hops = 0; ; hops++) {
+      final streamed = await _transport(current);
+      if (!canFollow || !_isRedirect(streamed.statusCode)) {
+        return _completeResponse(streamed, origin.path);
+      }
+      final location = streamed.headers['location'];
+      Uri? target;
+      if (location != null && location.isNotEmpty) {
+        try {
+          target = current.url.resolve(location);
+        } on FormatException {
+          target = null;
+        }
+      }
+      if (target == null) {
+        return _completeResponse(streamed, origin.path);
+      }
+      await _drainRedirect(streamed, origin.path);
+      if (hops >= maxApiRedirects) {
+        throw ApiException(streamed.statusCode, tr("Too many redirects"), '')
+          ..retryable = false;
+      }
+      final decision = classifyRedirect(current.url, target);
+      if (decision == redirectRefuse) {
+        throw ApiException(
+          0,
+          tr("Refused an insecure redirect to {0}", [target.host]),
+          '',
+        )..retryable = false;
+      }
+      if (decision == redirectKeep) {
+        credentialed = credentialed && _sameOrigin(trustedOrigin, target);
+      } else if (decision == redirectUpgrade) {
+        // The TLS upgrade becomes the trusted origin for later hops.
+        trustedOrigin = target;
+      } else if (decision == redirectStrip) {
+        credentialed = false;
+      }
+      final next = http.Request(method, target)
+        ..followRedirects = false
+        ..headers.addAll(current.headers);
+      next.headers.removeWhere(
+        (name, _) => _credentialHeaders.contains(name.toLowerCase()),
+      );
+      if (credentialed) next.headers.addAll(_headers);
+      current = next;
+    }
+  }
+
+  /// Builds the final response inside the transport error boundary, so a
+  /// connection dropped while the body is read surfaces as an ApiException
+  /// with status 0 and GET's retry policy still applies.
+  Future<http.Response> _completeResponse(
+    http.StreamedResponse streamed,
+    String path,
+  ) async {
     try {
-      final streamed = await _sendRequest(request);
       return await http.Response.fromStream(streamed);
+    } on ApiException {
+      rethrow;
+    } catch (error) {
+      throw ApiException(0, tr("Network error: {0}", [error]), path);
+    }
+  }
+
+  Future<void> _drainRedirect(
+    http.StreamedResponse streamed,
+    String path,
+  ) async {
+    try {
+      await streamed.stream.drain<void>();
+    } on ApiException {
+      rethrow;
+    } catch (error) {
+      throw ApiException(0, tr("Network error: {0}", [error]), path);
+    }
+  }
+
+  bool _isRedirect(int status) =>
+      status == 301 ||
+      status == 302 ||
+      status == 303 ||
+      status == 307 ||
+      status == 308;
+
+  Future<http.StreamedResponse> _transport(http.BaseRequest request) async {
+    try {
+      return await _sendRequest(request);
     } on ApiException {
       rethrow;
     } catch (error) {
@@ -168,7 +325,9 @@ class ApiClient {
       _send('DELETE', _uri(path, query));
 
   Future<Uint8List> getBytes(String path, [Map<String, dynamic>? query]) async {
-    final request = http.Request('GET', _uri(path, query))
+    final uri = _uri(path, query);
+    final request = http.Request('GET', uri)
+      ..followRedirects = false
       ..headers.addAll(_headers);
     http.Response response;
     try {
@@ -181,7 +340,7 @@ class ApiClient {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return response.bodyBytes;
     }
-    throw _errorFor(response, request.url.path);
+    throw _errorFor(response, uri.path);
   }
 
   Future<dynamic> postMultipart(
@@ -193,6 +352,7 @@ class ApiClient {
     String? mimeType,
   }) async {
     final request = http.MultipartRequest('POST', _uri(path))
+      ..followRedirects = false
       ..headers.addAll(_headers)
       ..fields.addAll(fields)
       ..files.add(
@@ -212,10 +372,11 @@ class ApiClient {
   }
 
   bool _isRetryable(ApiException error) =>
-      error.status == 0 ||
-      error.status == 502 ||
-      error.status == 503 ||
-      error.status == 504;
+      error.retryable &&
+      (error.status == 0 ||
+          error.status == 502 ||
+          error.status == 503 ||
+          error.status == 504);
 
   Future<dynamic> _send(
     String method,
@@ -238,7 +399,9 @@ class ApiClient {
     Object? body,
     bool form = false,
   }) async {
-    final request = http.Request(method, uri)..headers.addAll(_headers);
+    final request = http.Request(method, uri)
+      ..followRedirects = false
+      ..headers.addAll(_headers);
     if (body != null) {
       if (form) {
         request.headers['Content-Type'] = 'application/x-www-form-urlencoded';

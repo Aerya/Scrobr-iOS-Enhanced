@@ -60,8 +60,10 @@ by source inspection.
 
 `/media/image/...` requires a JWT (Authorization header, `?token=`, or the
 `token` cookie) even though posters contain no private data. An API key is not
-accepted. The app sends `Authorization` on all own-proxy image requests; Dart
-strips it on cross-origin redirects to TMDB/TVDB, so it cannot leak. Poster
+accepted. The app sends `Authorization` on all own-proxy image requests, but
+media-image URLs only carry the public proxy gate key as `X-Api-Key`, never
+the real API key. Dart strips `Authorization` on cross-origin redirects to
+TMDB/TVDB, so the session cannot leak (the gate key is not a secret). Poster
 widgets also fall back to the public TMDB/TVDB URL if the proxy fails.
 
 ## Data
