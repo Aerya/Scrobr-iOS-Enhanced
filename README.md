@@ -72,7 +72,9 @@ also depends on your Android permissions and Obtainium settings.
   Explore Shows on servers that expose view preferences.
 - Home: swipeable Shows | Movies tabs, per-tab sorting (last watched, recently
   added, title, TMDB rating, my rating, year and random), and a customisable
-  quick-shortcut row.
+  quick-shortcut row. A failed refresh keeps the rows (and cached list) that
+  were already shown and shows a quiet note; a half-failed refresh applies the
+  part that answered. A genuinely empty answer still clears them.
 - Optimistic watch actions from Home: mark several episodes without waiting for
   each server sync; the row advances to the next real episode and the queued
   marks flush after 5 seconds of inactivity. A sync icon shows pending, sending

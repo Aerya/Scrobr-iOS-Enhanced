@@ -614,6 +614,8 @@ const frenchMessages = <String, String>{
   "No matching settings": "Aucun paramètre correspondant",
   "No media servers connected": "Aucun serveur multimédia connecté",
   "No movies saved": "Aucun film enregistré",
+  "Couldn't refresh. Showing saved titles.":
+      "Actualisation impossible. Titres enregistrés affichés.",
   "No overview available.": "Aucun synopsis disponible.",
   "No profile available": "Aucun profil disponible",
   "No progress to show": "Aucune progression à afficher",
