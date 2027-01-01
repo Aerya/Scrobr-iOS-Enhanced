@@ -528,6 +528,9 @@ const frenchMessages = <String, String>{
   "MDBList list": "Liste MDBList",
   "Maintenance": "Maintenance",
   "Make admin": "Nommer administrateur",
+  "Make admin?": "Nommer administrateur ?",
+  "Give {0} administrator access to this Scrob server? They will be able to manage users and server settings.":
+      "Donner à {0} un accès administrateur à ce serveur Scrob ? Il pourra gérer les utilisateurs et les paramètres du serveur.",
   "Manage on web": "Gérer sur le web",
   "Managed by iOS": "Géré par iOS",
   "Mark all": "Tout marquer",
@@ -742,6 +745,9 @@ const frenchMessages = <String, String>{
   "Release year": "Année de sortie",
   "Remove": "Retirer",
   "Remove admin": "Retirer le rôle administrateur",
+  "Remove admin?": "Retirer le rôle administrateur ?",
+  "{0} will lose administrator access to this Scrob server.":
+      "{0} perdra l’accès administrateur à ce serveur Scrob.",
   "Remove avatar": "Supprimer l’avatar",
   "Remove avatar?": "Supprimer l’avatar ?",
   "Remove from list?": "Retirer de la liste ?",
