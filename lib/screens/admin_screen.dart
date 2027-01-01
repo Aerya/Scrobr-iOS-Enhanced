@@ -6,12 +6,13 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../core/admin_tools.dart';
 import '../core/actions.dart';
+import '../core/admin_tools.dart';
 import '../core/allo_typography.dart';
 import '../core/app_state.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
+import '../core/shared_exports.dart';
 import '../core/theme.dart';
 import '../l10n/strings.dart';
 import '../widgets/common.dart';
@@ -152,15 +153,20 @@ class _AdminScreenState extends State<AdminScreen>
 
   Future<void> _backupDatabase() async {
     setState(() => _backingUp = true);
+    File? file;
     try {
       final app = ScrobScope.of(context);
       final bytes = await app.getBytes('/admin/backup');
       final dir = await getTemporaryDirectory();
+      // Drop copies left by earlier exports, except the newest one, which
+      // a previous share target may still be opening.
+      final newest = await SharedExports.newestShareableCopy(dir);
+      await SharedExports.cleanStale(dir, protect: {?newest});
       final stamp = DateTime.now().toIso8601String().replaceAll(
         RegExp(r'[:.]'),
         '-',
       );
-      final file = File('${dir.path}/scrob_backup_$stamp.bak');
+      file = File('${dir.path}/scrob_backup_$stamp.bak');
       await file.writeAsBytes(bytes, flush: true);
       if (!mounted) return;
       await SharePlus.instance.share(
@@ -169,7 +175,14 @@ class _AdminScreenState extends State<AdminScreen>
           subject: tr("Scrob database backup"),
         ),
       );
+      // There is no signal that the chosen target has finished reading the
+      // file, so it stays until the next export or app start deletes it.
+      file = null;
     } catch (e) {
+      // Sharing failed before the sheet opened, so no target can be reading
+      // the copy; delete it now.
+      final copy = file;
+      if (copy != null) await SharedExports.removeQuietly(copy.path);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
