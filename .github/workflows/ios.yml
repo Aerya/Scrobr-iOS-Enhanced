@@ -27,8 +27,8 @@ jobs:
       ipa_sha256: ${{ steps.package.outputs.ipa_sha256 }}
     permissions:
       contents: read
-    runs-on: macos-15
-    timeout-minutes: 45
+    runs-on: ${{ vars.SCROBR_IOS_RUNNER == 'macos-15-intel' && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -38,7 +38,7 @@ jobs:
         with:
           flutter-version: '3.50.0'
           channel: stable
-          cache: true
+          cache: ${{ runner.arch == 'ARM64' }}
       - run: flutter pub get
       - name: Analyze and test
         run: |

@@ -81,6 +81,15 @@ mkdir -p docs
 echo upstream > docs/README.md
 git add docs/README.md
 git commit -qm nested
+git switch -q main
+: > "$GITHUB_OUTPUT"
+if bash "$script" prepare nested main > "$tmp/log"; then exit 1; fi
+if bash "$script" prepare nested "$GITHUB_SHA" > "$tmp/log"; then exit 1; fi
+[[ ! -s "$GITHUB_OUTPUT" ]]
+bash "$script" prepare nested "$(git rev-parse upstream)" > "$tmp/log"
+selected=$(cut -d= -f2 "$GITHUB_OUTPUT")
+[[ $(git rev-parse "$selected^2") == "$(git rev-parse upstream)" ]]
+git diff --exit-code "$candidate" "$selected"
 git switch -qc local-docs main
 mkdir -p docs
 echo fork > docs/README.md

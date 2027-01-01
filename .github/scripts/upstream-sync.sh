@@ -13,6 +13,13 @@ case "${1:-}" in
   prepare)
     base=$(git rev-parse HEAD)
     tip=$(git rev-parse "$2^{commit}")
+    if [[ -n ${3:-} ]]; then
+      if [[ ! $3 =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$3" "$tip"; then
+        echo "::error::Le commit doit appartenir à la branche main du dépôt d’origine."
+        exit 1
+      fi
+      tip=$3
+    fi
     if git merge-base --is-ancestor "$tip" "$base"; then
       echo "Aucune mise à jour disponible." >> "$GITHUB_STEP_SUMMARY"
       exit 0

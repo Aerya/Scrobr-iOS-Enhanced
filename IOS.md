@@ -47,7 +47,9 @@ Le workflow `iOS` utilise Flutter 3.50.0 sur macOS. Il analyse le code, exécute
 
 GitHub est la source de travail. Forgejo en est un miroir en lecture seule : ne pas développer directement dans cette copie.
 
-[Synchroniser Scrobr](https://github.com/Aerya/Scrobr-iOS-Enhanced/actions/workflows/upstream-sync.yml) compare `main` à [driftywinds/scrobr](https://github.com/driftywinds/scrobr) tous les trois jours à partir du 1er janvier 2027. GitHub déclenche le calendrier chaque jour à 07 h 23 UTC. Le calcul en jours UTC évite les intervalles trop courts en fin de mois. Le lancement manuel sur `main` force une vérification.
+[Synchroniser Scrobr](https://github.com/Aerya/Scrobr-iOS-Enhanced/actions/workflows/upstream-sync.yml) compare `main` à [driftywinds/scrobr](https://github.com/driftywinds/scrobr) tous les trois jours à partir du 1er janvier 2027. GitHub déclenche le calendrier chaque jour à 07 h 23 UTC. Le calcul en jours UTC évite les intervalles trop courts en fin de mois. Le lancement manuel sur `main` force une vérification. Pour intégrer uniquement les changements jusqu'à un commit précis, indiquez son SHA complet dans `upstream_sha`. Seuls les commits appartenant à la branche `main` du dépôt d'origine sont acceptés. Le calendrier reste inchangé.
+
+En cas de saturation des machines ARM, la variable GitHub Actions `SCROBR_IOS_RUNNER` peut être réglée temporairement sur `macos-15-intel`. Supprimez cette variable pour revenir à `macos-15`. Les contrôles ARM64 sur l'IPA et son widget s'appliquent aux deux machines.
 
 - Si le seul conflit concerne `README.md` à la racine, le workflow conserve le fichier complet du fork. Tout autre conflit, même simultané, arrête la synchronisation avant publication. Consulter le journal, résoudre les conflits sur une branche dédiée et faire valider la PR.
 - En l'absence de conflit, la branche `sync/upstream` reçoit le commit de fusion. Les fichiers de `.github/workflows/`, les scripts de publication et le flux restent ceux du fork. Le résumé signale les modifications à reprendre manuellement. Aucun jeton personnel n'est nécessaire.

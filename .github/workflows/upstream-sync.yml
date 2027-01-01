@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '23 7 * * *'
   workflow_dispatch:
+    inputs:
+      upstream_sha:
+        description: "Commit de main chez driftywinds/scrobr (SHA complet, vide pour la dernière version)"
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -29,6 +34,7 @@ jobs:
         id: merge
         env:
           EVENT: ${{ github.event_name }}
+          UPSTREAM_SHA: ${{ inputs.upstream_sha }}
         run: |
           set -euo pipefail
           if [[ "$EVENT" == schedule ]] && ! bash .github/scripts/upstream-sync.sh due "$(date -u +%F)"; then
@@ -38,7 +44,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git fetch --no-tags https://github.com/driftywinds/scrobr.git refs/heads/main
-          bash .github/scripts/upstream-sync.sh prepare FETCH_HEAD
+          bash .github/scripts/upstream-sync.sh prepare FETCH_HEAD "$UPSTREAM_SHA"
       - name: Proposer le commit à tester
         id: pr
         if: steps.merge.outputs.candidate != ''
