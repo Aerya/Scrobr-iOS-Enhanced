@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -53,11 +54,15 @@ const kFollowingListName = 'Following · Calendar';
 const _kFollowingMarker = 'Calendar follows created by Scrobr.';
 
 class AppState extends ChangeNotifier {
-  AppState({String? initialServer})
+  AppState({String? initialServer, this.httpClient})
     : server = normalizeOrigin(initialServer ?? '');
 
   late SharedPreferences _prefs;
   ApiClient? _client;
+
+  /// Transport for every API client this state creates. Null uses the real
+  /// platform client; tests inject a fake.
+  final http.Client? httpClient;
 
   String server;
   String? token;
@@ -102,9 +107,12 @@ class AppState extends ChangeNotifier {
   bool get isAdmin => me?.b('is_admin') ?? false;
   int? get userId => me?.i('id');
   List<SavedAccount> get accounts => List<SavedAccount>.unmodifiable(_accounts);
-  String get currentAccountKey => userId == null
-      ? '$server|${apiKey ?? token ?? displayName}'
-      : '$server|$userId';
+  String get currentAccountKey => accountIdentity(
+    server: server,
+    userId: userId,
+    token: token,
+    apiKey: apiKey,
+  );
   String get displayName =>
       me?.s('display_name') ??
       me?.s('username') ??
@@ -121,6 +129,7 @@ class AppState extends ChangeNotifier {
       baseUrl: proxyUrl,
       token: token,
       apiKey: apiKey,
+      client: httpClient,
     );
   }
 
@@ -199,6 +208,7 @@ class AppState extends ChangeNotifier {
       );
     }
     await _migrateCredentialStorage();
+    await _migrateLegacyAccountPrefs();
     _hydrateCachedSession();
     await _migrateLegacyFollowingPrefs();
     await _loadWatchQueue();
@@ -244,6 +254,9 @@ class AppState extends ChangeNotifier {
 
   void _hydrateCachedSession() {
     if (!hasServer) return;
+    // The cached profile and settings belong to the token session that wrote
+    // them. An API-key session must not adopt another user's identity.
+    if (isApiKeyMode) return;
     final cachedMe = _prefs.getString(_cachedMeKey);
     if (cachedMe != null && cachedMe.isNotEmpty) {
       try {
@@ -263,7 +276,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _cacheSession() async {
-    if (!hasServer) return;
+    if (!hasServer || isApiKeyMode) return;
     if (me != null) {
       await _prefs.setString(_cachedMeKey, jsonEncode(me));
     }
@@ -279,7 +292,9 @@ class AppState extends ChangeNotifier {
   }
 
   /// Moves legacy plaintext credentials into EncryptedSharedPreferences and
-  /// rewrites the saved-account list without secret fields.
+  /// rewrites the saved-account list without secret fields. Accounts saved
+  /// before identity digests existed are re-keyed: their `server|name` id and
+  /// the SecureStore entries stored under it move to the digest identity.
   Future<void> _migrateCredentialStorage() async {
     var changed = false;
     if (token != null && token!.isNotEmpty) {
@@ -294,35 +309,270 @@ class AppState extends ChangeNotifier {
         changed = true;
       }
     }
-    var secretsMoved = true;
-    for (final account in _accounts) {
-      if (account.token != null && account.token!.isNotEmpty) {
-        secretsMoved =
-            await SecureStore.write(
-              'account_token:${account.key}',
-              account.token,
-            ) &&
-            secretsMoved;
-        changed = true;
-      }
-      if (account.apiKey != null && account.apiKey!.isNotEmpty) {
-        secretsMoved =
-            await SecureStore.write(
-              'account_api_key:${account.key}',
-              account.apiKey,
-            ) &&
-            secretsMoved;
-        changed = true;
+    bool hasSecret(String? value) => value != null && value.isNotEmpty;
+    final rewritten = <SavedAccount>[];
+    final pendingDeletes = <String>[];
+    var blockedByInlineFailure = false;
+    for (final stored in _accounts) {
+      var account = stored;
+      var accountToken = account.token;
+      var accountApiKey = account.apiKey;
+      final hadInlineSecrets = accountToken != null || accountApiKey != null;
+      if (account.userId == null) {
+        // Sessions without a user id (API keys and profile-less tokens) are
+        // identified by a digest of their credential. Accounts saved under
+        // the old `server|name` id move to that id here, together with their
+        // SecureStore entries.
+        final legacyKey =
+            account.accountId ?? '${account.server}|${account.name}';
+        if (!hasSecret(accountToken) && !hasSecret(accountApiKey)) {
+          accountToken = await SecureStore.read(_accountTokenKey(legacyKey));
+          accountApiKey = await SecureStore.read(_accountApiKeyKey(legacyKey));
+          if (!hasSecret(accountToken) && !hasSecret(accountApiKey)) {
+            // Nothing could be read (absent or a locked keystore): leave the
+            // row and its entries untouched and retry on the next start.
+            rewritten.add(stored);
+            continue;
+          }
+        }
+        final nextId = accountIdentity(
+          server: account.server,
+          token: accountToken,
+          apiKey: accountApiKey,
+        );
+        if (nextId == '${account.server}|') {
+          rewritten.add(stored);
+          continue;
+        }
+        account = account.withAccountId(nextId);
+        final moved = account.key != legacyKey;
+        final needsWrites = moved || hadInlineSecrets;
+        var wrote = true;
+        if (needsWrites) {
+          if (hasSecret(accountToken)) {
+            wrote =
+                await SecureStore.write(
+                  _accountTokenKey(account.key),
+                  accountToken,
+                ) &&
+                wrote;
+          }
+          if (hasSecret(accountApiKey)) {
+            wrote =
+                await SecureStore.write(
+                  _accountApiKeyKey(account.key),
+                  accountApiKey,
+                ) &&
+                wrote;
+          }
+        }
+        if (!wrote) {
+          // Leave the old entries for the next start instead of risking them.
+          rewritten.add(stored);
+          if (hadInlineSecrets) blockedByInlineFailure = true;
+          continue;
+        }
+        if (moved) {
+          if (hasSecret(accountToken)) {
+            pendingDeletes.add(_accountTokenKey(legacyKey));
+          }
+          if (hasSecret(accountApiKey)) {
+            pendingDeletes.add(_accountApiKeyKey(legacyKey));
+          }
+        }
+        if (moved || hadInlineSecrets) changed = true;
+        rewritten.add(account.withoutSecrets());
+      } else {
+        final legacyKey = '${account.server}|${account.name}';
+        final currentKey = account.key;
+        String? legacyTokenKey;
+        String? legacyApiKeyKey;
+        var wrote = true;
+        if (legacyKey != currentKey) {
+          // Before account digests, an entry without a user id was addressed
+          // by `server|name` even after a profile load gave it a user id.
+          final legacyToken = await SecureStore.read(
+            _accountTokenKey(legacyKey),
+          );
+          if (hasSecret(legacyToken)) {
+            final currentToken = await SecureStore.read(
+              _accountTokenKey(currentKey),
+            );
+            final keep = hasSecret(currentToken) ? currentToken : legacyToken;
+            final ok = await SecureStore.write(
+              _accountTokenKey(currentKey),
+              keep,
+            );
+            if (ok) {
+              legacyTokenKey = _accountTokenKey(legacyKey);
+              if (!hasSecret(accountToken) && !hasSecret(currentToken)) {
+                accountToken = legacyToken;
+              }
+            } else {
+              wrote = false;
+            }
+          }
+          final legacyApiKey = await SecureStore.read(
+            _accountApiKeyKey(legacyKey),
+          );
+          if (hasSecret(legacyApiKey)) {
+            final currentApiKey = await SecureStore.read(
+              _accountApiKeyKey(currentKey),
+            );
+            final keep = hasSecret(currentApiKey)
+                ? currentApiKey
+                : legacyApiKey;
+            final ok = await SecureStore.write(
+              _accountApiKeyKey(currentKey),
+              keep,
+            );
+            if (ok) {
+              legacyApiKeyKey = _accountApiKeyKey(legacyKey);
+              if (!hasSecret(accountApiKey) && !hasSecret(currentApiKey)) {
+                accountApiKey = legacyApiKey;
+              }
+            } else {
+              wrote = false;
+            }
+          }
+        }
+        if (hadInlineSecrets) {
+          if (hasSecret(accountToken)) {
+            wrote =
+                await SecureStore.write(
+                  _accountTokenKey(currentKey),
+                  accountToken,
+                ) &&
+                wrote;
+          }
+          if (hasSecret(accountApiKey)) {
+            wrote =
+                await SecureStore.write(
+                  _accountApiKeyKey(currentKey),
+                  accountApiKey,
+                ) &&
+                wrote;
+          }
+        }
+        if (!wrote) {
+          // Leave the legacy entries for the next start; do not rewrite a row
+          // whose secrets were not safely stored.
+          rewritten.add(stored);
+          if (hadInlineSecrets) blockedByInlineFailure = true;
+          continue;
+        }
+        if (legacyTokenKey != null) pendingDeletes.add(legacyTokenKey);
+        if (legacyApiKeyKey != null) pendingDeletes.add(legacyApiKeyKey);
+        if (hadInlineSecrets) changed = true;
+        rewritten.add(account.withoutSecrets());
       }
     }
-    if (changed && secretsMoved) {
-      _accounts = [for (final account in _accounts) account.withoutSecrets()];
-      await _prefs.setString(accountsKey, SavedAccount.encode(_accounts));
+    if (changed && !blockedByInlineFailure) {
+      final next = [for (final account in rewritten) account.withoutSecrets()];
+      final wroteAccounts = await _prefs.setString(
+        accountsKey,
+        SavedAccount.encode(next),
+      );
+      if (wroteAccounts) {
+        _accounts = next;
+        for (final key in pendingDeletes) {
+          await SecureStore.delete(key);
+        }
+      }
+    } else if (!changed && !blockedByInlineFailure) {
+      for (final key in pendingDeletes) {
+        await SecureStore.delete(key);
+      }
     }
   }
 
   String _accountTokenKey(String accountKey) => 'account_token:$accountKey';
   String _accountApiKeyKey(String accountKey) => 'account_api_key:$accountKey';
+
+  /// The secrets SecureStore holds for [account], if any. Used by the legacy
+  /// prefs migration after the account rows have been stripped.
+  Future<List<String>?> _storedSecretsFor(SavedAccount account) async {
+    final token = await SecureStore.read(_accountTokenKey(account.key));
+    final apiKey = await SecureStore.read(_accountApiKeyKey(account.key));
+    return [
+      if (token != null && token.isNotEmpty) token,
+      if (apiKey != null && apiKey.isNotEmpty) apiKey,
+    ];
+  }
+
+  /// Renames every per-account SharedPreferences entry whose name embeds a
+  /// raw credential (the old fallback id was the key or token itself) to the
+  /// digest identity and deletes the old names. The old response-cache rows
+  /// are deleted instead of renamed, so nothing is left behind containing the
+  /// credential. Idempotent: once renamed there is nothing to match.
+  Future<void> _migrateLegacyAccountPrefs() async {
+    // _migrateCredentialStorage already stripped secrets from the account
+    // rows; read them back from SecureStore so the per-account prefs named
+    // after those credentials are still found.
+    final secrets = <String>{
+      if (apiKey != null && apiKey!.isNotEmpty) apiKey!,
+      if (token != null && token!.isNotEmpty) token!,
+      for (final account in _accounts) ...[
+        if (account.apiKey != null && account.apiKey!.isNotEmpty)
+          account.apiKey!,
+        if (account.token != null && account.token!.isNotEmpty) account.token!,
+        ...?await _storedSecretsFor(account),
+      ],
+    };
+    if (secrets.isEmpty) return;
+    const accountPrefPrefixes = [
+      _kWatchQueuePrefix,
+      _kFollowingListIdPrefix,
+      _kFollowingMirrorPrefix,
+      ApiCache.persistedPrefix,
+    ];
+    for (final key in _prefs.getKeys().toList()) {
+      final prefix = accountPrefPrefixes.firstWhere(
+        (candidate) => key.startsWith(candidate),
+        orElse: () => '',
+      );
+      if (prefix.isEmpty) continue;
+      final rest = key.substring(prefix.length);
+      if (prefix == ApiCache.persistedPrefix) {
+        // Cache rows were `<account>:<path>`: drop every row whose name
+        // embeds a credential, whatever follows it.
+        if (!secrets.any(rest.contains)) continue;
+        await _prefs.remove(key);
+        continue;
+      }
+      final secret = secrets.firstWhere(
+        (candidate) => rest.endsWith(candidate),
+        orElse: () => '',
+      );
+      if (secret.isEmpty) continue;
+      final oldId = rest.substring(0, rest.length - secret.length);
+      // The old id was `<server>|<credential>`: keep the server, derive the
+      // new identity from the credential that was embedded in the name.
+      final separator = oldId.lastIndexOf('|');
+      final legacyServer = separator < 0
+          ? oldId
+          : oldId.substring(0, separator);
+      final nextKey =
+          '$prefix${accountIdentity(server: normalizeOrigin(legacyServer), apiKey: secret)}';
+      if (nextKey == key) continue;
+      final value = _prefs.get(key);
+      if (value == null) continue;
+      // Write the replacement first; remove the credential-named key only
+      // after the write succeeded. An existing replacement wins (an earlier
+      // partial run may already hold newer rows).
+      var wrote = false;
+      if (_prefs.containsKey(nextKey)) {
+        wrote = true;
+      } else if (value is String) {
+        wrote = await _prefs.setString(nextKey, value);
+      } else if (value is int) {
+        wrote = await _prefs.setInt(nextKey, value);
+      } else if (value is List<String>) {
+        wrote = await _prefs.setStringList(nextKey, value);
+      }
+      if (wrote) await _prefs.remove(key);
+    }
+  }
 
   /// Older builds stored the server exactly as typed. Now that origins are
   /// lowercased, a stored `https://Scrob.Example` would no longer match its
@@ -516,11 +766,14 @@ class AppState extends ChangeNotifier {
   }) async {
     _assertServerAllowed();
     final result = asMap(
-      await ApiClient(baseUrl: proxyUrl).postForm('/auth/login', {
-        'username': username.trim(),
-        'password': password,
-        'remember': remember,
-      }),
+      await ApiClient(baseUrl: proxyUrl, client: httpClient).postForm(
+        '/auth/login',
+        {
+          'username': username.trim(),
+          'password': password,
+          'remember': remember,
+        },
+      ),
     );
     if (result['requires_2fa'] == true) return result;
     await _applyToken(result.s('access_token')!);
@@ -532,10 +785,10 @@ class AppState extends ChangeNotifier {
     String code,
   ) async {
     final result = asMap(
-      await ApiClient(baseUrl: proxyUrl).post('/auth/2fa/verify-login', {
-        'temp_token': tempToken,
-        'code': code.trim(),
-      }),
+      await ApiClient(baseUrl: proxyUrl, client: httpClient).post(
+        '/auth/2fa/verify-login',
+        {'temp_token': tempToken, 'code': code.trim()},
+      ),
     );
     await _applyToken(result.s('access_token')!);
     return result;
@@ -558,7 +811,11 @@ class AppState extends ChangeNotifier {
   Future<void> loginWithApiKey(String key) async {
     _assertServerAllowed();
     final value = key.trim();
-    final check = ApiClient(baseUrl: proxyUrl, apiKey: value);
+    final check = ApiClient(
+      baseUrl: proxyUrl,
+      apiKey: value,
+      client: httpClient,
+    );
     await check.get('/history', {'page': 1, 'page_size': 1});
     await _clearCredentials(notify: false);
     apiKey = value;
@@ -645,7 +902,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _rememberCurrentAccount() async {
-    if (!hasServer || (token == null && apiKey == null)) return;
+    final hasToken = token != null && token!.isNotEmpty;
+    final hasApiKey = apiKey != null && apiKey!.isNotEmpty;
+    if (!hasServer || (!hasToken && !hasApiKey)) return;
     final account = SavedAccount(
       server: server,
       name: displayName,
@@ -653,19 +912,28 @@ class AppState extends ChangeNotifier {
       token: token,
       apiKey: apiKey,
       avatarUrl: me?.s('avatar_url'),
+      // The saved row must carry the running identity: only a token session
+      // with a user id is addressed by that id; API-key and profile-less
+      // sessions persist their digest identity so the row always matches
+      // currentAccountKey and stays findable after the secrets are dropped.
+      accountId: hasToken && userId != null ? null : currentAccountKey,
     );
     final next = [..._accounts];
-    final index = next.indexWhere((item) => item.key == account.key);
-    if (index >= 0) {
-      next[index] = account;
-    } else {
-      next.add(account);
-    }
+    // One entry per identity: replace the stored row (and any old secrets it
+    // may still carry) rather than appending a duplicate.
+    next.removeWhere((item) => item.key == account.key);
+    next.add(account.withoutSecrets());
     _accounts = next;
     _apiCache = ApiCache(_prefs, currentAccountKey);
-    await _prefs.setString(accountsKey, SavedAccount.encode(next));
+    await _prefs.setString(accountsKey, SavedAccount.encode(_accounts));
     await SecureStore.write(_accountTokenKey(account.key), token);
-    await SecureStore.write(_accountApiKeyKey(account.key), apiKey);
+    // A token session never uses an API key; do not park a stale one under
+    // the user-id account where another start might pick it up.
+    if (token != null && token!.isNotEmpty) {
+      await SecureStore.delete(_accountApiKeyKey(account.key));
+    } else {
+      await SecureStore.write(_accountApiKeyKey(account.key), apiKey);
+    }
   }
 
   Future<void> _forgetCurrentAccount() async {
@@ -1422,11 +1690,17 @@ class AppState extends ChangeNotifier {
     if (token == null || token!.isEmpty) return false;
     try {
       final oldClient =
-          _client ?? ApiClient(baseUrl: proxyUrl, token: token, apiKey: apiKey);
+          _client ??
+          ApiClient(
+            baseUrl: proxyUrl,
+            token: token,
+            apiKey: apiKey,
+            client: httpClient,
+          );
       final next = await renewSessionToken(oldClient);
       if (next == null) return false;
       token = next;
-      _client = ApiClient(baseUrl: proxyUrl, token: next);
+      _client = ApiClient(baseUrl: proxyUrl, token: next, client: httpClient);
       await SecureStore.write('active_token', next);
       await _rememberCurrentAccount();
       return true;
