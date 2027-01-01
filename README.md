@@ -121,6 +121,8 @@ also depends on your Android permissions and Obtainium settings.
 - Request movies and TV shows from their detail pages when requests are
   enabled on the Scrob server; the page refreshes after a successful request.
 - Watch history with date grouping, filters, per-entry delete and unwatch.
+  History and list edits refresh the screens that depend on them (Home, Shelf,
+  History), so the next visit shows the current state.
   On Scrob 2.41+, open Watch history from show and season menus or the
   history button on a list to search just that selection.
   From a regular episode, confirm **Mark watched through this episode** to

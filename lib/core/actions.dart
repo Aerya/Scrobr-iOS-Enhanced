@@ -547,9 +547,11 @@ Future<bool> toggleRewatch(
   try {
     if (running) {
       await app.delete('/history/rewatch', {'series_tmdb_id': showTmdbId});
+      app.bumpHistory();
       showSnack(context, tr("Rewatch cancelled"));
     } else {
       await app.post('/history/rewatch', null, {'series_tmdb_id': showTmdbId});
+      app.bumpHistory();
       showSnack(context, tr("Rewatch started"));
     }
     return true;
@@ -573,13 +575,17 @@ Future<bool> toggleDrop(
   try {
     if (dropped) {
       await app.delete(path, body);
+      app.bumpHistory();
       showUndoSnack(context, tr("Removed from dropped"), () async {
         await app.post(path, body);
+        app.bumpHistory();
       });
     } else {
       await app.post(path, body);
+      app.bumpHistory();
       showUndoSnack(context, tr("Dropped"), () async {
         await app.delete(path, body);
+        app.bumpHistory();
       });
     }
     return true;

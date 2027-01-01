@@ -20,7 +20,7 @@ by source inspection.
 | `/history`, `/continue-watching` | Native with filters, manual scrobble, delete, session clear |
 | `/next-up` | Native, hidden Next Up toggle and synced grid/list preference |
 | `/calendar` | Native day range, provider-specific episode reminders, Unicode title matching |
-| `/lists`, `/list/{id}` | Native CRUD, add/remove toggle, reorder, privacy, per-list sorting |
+| `/lists`, `/list/{id}` | Native CRUD, add/remove toggle, reorder, privacy, per-list sorting; edits bump the list revision other screens refresh on |
 | `/profile`, `/profile/{id}` | Native stats, follow, avatar upload/removal, top-rated/recent “see all”, language/genre profile fields |
 | `/stats` | Native watch time, activity, ratings, weekdays, genres |
 | `/progress`, `/dropped` | Native |

@@ -188,9 +188,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
   void _reload() => _invalidateAll();
 
   Future<void> _deleteEvent(int id) async {
+    final app = ScrobScope.read(context);
     try {
-      await ScrobScope.of(context).delete('/history/event/$id');
-      _reload();
+      await app.delete('/history/event/$id');
+      app.bumpHistory();
+      if (mounted) _reload();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -222,6 +224,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       }
     }
     if (!mounted) return;
+    if (deleted > 0) app.bumpHistory();
     _reload();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -272,6 +275,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         final tmdb = media.i('tmdb_id');
         if (tmdb != null) app.noteMovieWatched(tmdb, false);
       }
+      app.bumpHistory();
       _reload();
     } catch (e) {
       if (mounted) {

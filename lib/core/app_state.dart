@@ -1704,6 +1704,7 @@ class AppState extends ChangeNotifier {
     }
     _followingListId = id;
     await _prefs.setInt(_followingListKey, id);
+    bumpLists();
     await _restoreFollowingMirror(id);
     return id;
   }
@@ -1742,6 +1743,7 @@ class AppState extends ChangeNotifier {
           'description': list.s('description'),
           'privacy_level': 'private',
         });
+        bumpLists();
       }
       _followingListId = id;
       await _prefs.setInt(_followingListKey, id);
@@ -1813,6 +1815,7 @@ class AppState extends ChangeNotifier {
 
     _followingItems = null;
     bumpFollowing();
+    bumpLists();
     final updated = await followingItems(refresh: true);
     return updated.any((item) {
       final media = asMap(item['media']);
