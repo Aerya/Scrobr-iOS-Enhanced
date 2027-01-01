@@ -57,7 +57,15 @@ String _fromApi(ApiException e, String other) {
   final lower = message.toLowerCase();
 
   if (status == 0) {
-    if (lower.contains('timed out')) {
+    final timedOut = lower.contains('timed out');
+    // Transport failures carry the request path. App-written messages have no
+    // path and are already the sentence to show, unless they wrap a timeout
+    // or an exception from the transport layer.
+    final appMessage = e.path.isEmpty && message.isNotEmpty;
+    if (appMessage && !timedOut && !lower.contains('exception')) {
+      return message;
+    }
+    if (timedOut) {
       return tr(
         "The server took too long to respond. Check your connection and try again.",
       );

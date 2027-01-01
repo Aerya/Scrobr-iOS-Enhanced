@@ -104,8 +104,6 @@ class _LoginScreenState extends State<LoginScreen> {
           if (!ok) return;
         }
       }
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e));
     } finally {
@@ -159,8 +157,6 @@ class _LoginScreenState extends State<LoginScreen> {
       await app.setServer(origin);
       _registrationChecked = false;
       await _checkRegistration();
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e));
     } finally {
@@ -212,8 +208,6 @@ class _LoginScreenState extends State<LoginScreen> {
           SnackBar(content: Text(tr("Server set to {0}", [app.server]))),
         );
       }
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e));
     } finally {
@@ -259,8 +253,8 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           );
         }
-      } on ApiException catch (e) {
-        if (mounted) setState(() => _error = e.message);
+      } catch (e) {
+        if (mounted) setState(() => _error = friendlyError(e));
       }
     }
     email.dispose();
@@ -354,10 +348,8 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       );
       _username.text = username.text.trim();
-    } on ApiException catch (e) {
-      if (mounted) {
-        setState(() => _error = e.message);
-      }
+    } catch (e) {
+      if (mounted) setState(() => _error = friendlyError(e));
     } finally {
       token.dispose();
       email.dispose();
@@ -727,16 +719,14 @@ class _TwoFactorDialogState extends State<_TwoFactorDialog> {
     try {
       await widget.app.completeTwoFactor(widget.tempToken, code);
       if (mounted) Navigator.pop(context, true);
-    } on ApiException catch (e) {
+    } catch (e) {
       if (mounted) {
-        setState(() => _error = e.message);
+        setState(() => _error = friendlyError(e));
         _code.selection = TextSelection(
           baseOffset: 0,
           extentOffset: _code.text.length,
         );
       }
-    } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
