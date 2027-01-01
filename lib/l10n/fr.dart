@@ -145,6 +145,8 @@ const frenchMessages = <String, String>{
   "Choose file": "Choisir un fichier",
   "Choose libraries": "Choisir les bibliothèques",
   "Choose the interface language. Media titles and descriptions keep their server language.": "Choisissez la langue de l’interface. Les titres et descriptions conservent la langue du serveur.",
+  "No libraries selected: all libraries are synced":
+      "Aucune bibliothèque sélectionnée : toutes les bibliothèques sont synchronisées",
   "Clear": "Effacer",
   "Clear all": "Tout effacer",
   "Clear image cache": "Vider le cache des images",

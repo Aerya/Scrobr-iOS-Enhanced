@@ -13,6 +13,34 @@ bool canIgnoreUnmatched(Map<String, dynamic> connection) =>
     connection['ignore_unmatched'] is bool &&
     const {'jellyfin', 'emby', 'plex'}.contains(connection['type']);
 
+/// Server-side key that identifies a library row returned by
+/// `/sync/connection/{id}/libraries`.
+String libraryRowKey(Map<String, dynamic> library) =>
+    library.s('key') ?? library.s('id') ?? '';
+
+/// Body for saving a connection's library selection. The server reads
+/// `library_keys` for Plex and `library_ids` for every other server, and
+/// treats an empty selection as "sync all libraries".
+Map<String, dynamic> librarySelectionBody(
+  Map<String, dynamic> connection,
+  Set<String> keys,
+) {
+  final plex = connection.s('type') == 'plex';
+  final field = plex ? 'library_keys' : 'library_ids';
+  return {
+    field: keys.toList(),
+  };
+}
+
+/// Whether the server offers libraries to choose from for [connection].
+/// Nuvio, Stremio and Arvio return no libraries.
+bool hasLibraryPicker(Map<String, dynamic> connection) =>
+    !const {
+      'nuvio',
+      'stremio',
+      'arvio',
+    }.contains(connection.s('type'));
+
 class ConnectionsScreen extends StatefulWidget {
   const ConnectionsScreen({super.key});
 
@@ -182,14 +210,16 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
     scrobble.dispose();
   }
 
-  Future<void> _libraries(int id) async {
+  Future<void> _libraries(Map<String, dynamic> connection) async {
+    final id = connection.i('id');
+    if (id == null) return;
     final app = ScrobScope.of(context);
     try {
       final data = asMap(await app.get('/sync/connection/$id/libraries'));
       final libraries = data.maps('libraries');
       final selected = <String>{
         for (final lib in libraries)
-          if (lib.b('selected')) (lib.s('key') ?? lib.s('id') ?? ''),
+          if (lib.b('selected')) libraryRowKey(lib),
       };
       final result = await showDialog<Set<String>>(
         context: context,
@@ -201,7 +231,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
               child: ListView(
                 shrinkWrap: true,
                 children: libraries.map((lib) {
-                  final key = lib.s('key') ?? lib.s('id') ?? '';
+                  final key = libraryRowKey(lib);
                   return CheckboxListTile(
                     value: selected.contains(key),
                     title: Text(lib.s('name') ?? key),
@@ -227,9 +257,10 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
         ),
       );
       if (result != null) {
-        await app.put('/sync/connection/$id/libraries', {
-          'library_keys': result.toList(),
-        });
+        await app.put(
+          '/sync/connection/$id/libraries',
+          librarySelectionBody(connection, result),
+        );
         _reload();
       }
     } catch (e) {
@@ -394,7 +425,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
                             if (value == 'sync') _sync(id);
                             if (value == 'full') _sync(id, full: true);
                             if (value == 'push') _push(id);
-                            if (value == 'libraries') _libraries(id);
+                            if (value == 'libraries') _libraries(connection);
                             if (value == 'delete') _delete(id);
                           },
                           itemBuilder: (_) => [
@@ -410,10 +441,11 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
                               value: 'push',
                               child: Text(tr("Push now")),
                             ),
-                            PopupMenuItem(
-                              value: 'libraries',
-                              child: Text(tr("Choose libraries")),
-                            ),
+                            if (hasLibraryPicker(connection))
+                              PopupMenuItem(
+                                value: 'libraries',
+                                child: Text(tr("Choose libraries")),
+                              ),
                             PopupMenuItem(
                               value: 'delete',
                               child: Text(tr("Delete")),

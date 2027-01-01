@@ -24,4 +24,29 @@ void main() {
       );
     },
   );
+
+  test('saving a library selection sends the field the server reads', () {
+    expect(librarySelectionBody({'type': 'plex'}, {'1', '4'}), {
+      'library_keys': ['1', '4'],
+    });
+    for (final type in ['jellyfin', 'emby', 'silo']) {
+      final body = librarySelectionBody({'type': type}, {'lib-a', 'lib-b'});
+      expect(body, {
+        'library_ids': ['lib-a', 'lib-b'],
+      }, reason: type);
+      expect(body.containsKey('library_keys'), isFalse, reason: type);
+    }
+    expect(librarySelectionBody({'type': 'jellyfin'}, {}), {
+      'library_ids': <String>[],
+    });
+  });
+
+  test('libraries are offered only for servers that return them', () {
+    for (final type in ['plex', 'jellyfin', 'emby', 'silo']) {
+      expect(hasLibraryPicker({'type': type}), isTrue, reason: type);
+    }
+    for (final type in ['nuvio', 'stremio', 'arvio']) {
+      expect(hasLibraryPicker({'type': type}), isFalse, reason: type);
+    }
+  });
 }
