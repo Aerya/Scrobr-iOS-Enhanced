@@ -72,7 +72,11 @@ also depends on your Android permissions and Obtainium settings.
   Explore Shows on servers that expose view preferences.
 - Home: swipeable Shows | Movies tabs, per-tab sorting (last watched, recently
   added, title, TMDB rating, my rating, year and random), and a customisable
-  quick-shortcut row.
+  quick-shortcut row. A failed refresh keeps the rows (and cached list) that
+  were already shown and shows a quiet note; a half-failed refresh applies the
+  part that answered. Opening Home offline also keeps the cached rows and
+  never overwrites them with an empty list. A genuinely empty answer still
+  clears them.
 - Optimistic watch actions from Home: mark several episodes without waiting for
   each server sync; the row advances to the next real episode and the queued
   marks flush after 5 seconds of inactivity. A sync icon shows pending, sending
@@ -94,7 +98,13 @@ also depends on your Android permissions and Obtainium settings.
   2.41 view preferences can also include only dropped titles or exclude them.
 - Optional Library tab (off by default; enable in Settings) for movies and shows
   with sort, watched/rating/list/year/genre filters, saved presets and infinite
-  scrolling.
+  scrolling. Pull-to-refresh fetches fresh data and updates the short-lived
+  cache; simply opening the tab still uses the cache.
+- Infinite lists (Library, Explore, Browse, search, profile media, studios,
+  history and person credits) keep the rows that already loaded when a later
+  page fails and end with one compact "Couldn't load more" row with Retry;
+  scrolling never retries by itself. First-page errors keep their full error
+  view.
 - Search across TMDB movies, shows and people, plus Scrob user search. Voice
   search hands your speech to the device's speech-recognition service, and QR
   sign-in uses the camera to read a server QR code.
@@ -140,7 +150,8 @@ also depends on your Android permissions and Obtainium settings.
   plays, log a rewatch or choose a date and time in the app's time zone.
   Turn on One-click watched to log a first play immediately.
 - Lists (watchlist, private/friends/public), create/edit/delete, per-list
-  sorting and add/remove toggles with membership checks.
+  sorting and add/remove toggles with membership checks. Pull-to-refresh
+  bypasses the response cache and stores the fresh lists.
 - Profiles with follow/unfollow, top rated and recently watched rows with
   paginated “see all” pages, stats charts (watch time, activity, ratings,
   weekdays, genres) and public profiles.

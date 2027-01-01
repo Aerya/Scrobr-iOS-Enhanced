@@ -255,6 +255,58 @@ class LoadingView extends StatelessWidget {
   }
 }
 
+/// One compact row at the end of an infinite list whose next page failed.
+/// The loaded rows stay above it; Retry asks for the failed page again. It
+/// never retries by itself, so scrolling cannot start a retry loop.
+class LoadMoreErrorRow extends StatelessWidget {
+  const LoadMoreErrorRow({
+    super.key,
+    required this.onRetry,
+    this.loading = false,
+  });
+
+  final VoidCallback onRetry;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    Localizations.localeOf(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.cloud_off_rounded, size: 16, color: kDanger),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              tr("Couldn't load more"),
+              style: const TextStyle(fontSize: 12, color: kMuted),
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (loading)
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          else
+            TextButton(
+              onPressed: onRetry,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(tr("Retry")),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class ProgressBar extends StatelessWidget {
   const ProgressBar({super.key, required this.value, this.height = 6});
 

@@ -32,9 +32,11 @@ class _ListsScreenState extends State<ListsScreen> {
     _future ??= _load();
   }
 
-  Future<List<Map<String, dynamic>>> _load() async {
+  /// [refresh] is a user pull: it bypasses the response cache, fetches from
+  /// the server and stores that fresh result.
+  Future<List<Map<String, dynamic>>> _load({bool refresh = false}) async {
     final app = ScrobScope.read(context);
-    const ttl = listCacheTtl;
+    final ttl = refresh ? Duration.zero : listCacheTtl;
     if (_tab == 'mine') {
       final data = asMap(await app.get('/lists', null, ttl));
       return data.maps('lists');
@@ -391,7 +393,9 @@ class _ListsScreenState extends State<ListsScreen> {
                 }
                 return RefreshIndicator(
                   onRefresh: () async {
-                    _reload();
+                    setState(() {
+                      _future = _load(refresh: true);
+                    });
                     await _future;
                   },
                   child: ListView.separated(

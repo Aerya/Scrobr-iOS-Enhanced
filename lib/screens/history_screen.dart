@@ -44,6 +44,10 @@ class _Feed {
   bool loading = false;
   bool started = false;
   String? error;
+
+  /// A later page failed: the rows stay and one Retry row sits at the end.
+  /// Scrolling never retries until the user asks.
+  bool loadMoreFailed = false;
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
@@ -69,6 +73,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         if (!feed.scroll.hasClients) return;
         final position = feed.scroll.position;
         if (position.pixels > position.maxScrollExtent - 500) {
+          if (feed.loadMoreFailed) return;
           _load(type);
         }
       });
@@ -114,6 +119,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     feed.started = true;
     setState(() {
       feed.loading = true;
+      feed.loadMoreFailed = false;
       if (reset) {
         feed.page = 1;
         feed.totalPages = 1;
@@ -146,7 +152,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
         feed.page += 1;
       });
     } catch (e) {
-      if (mounted) setState(() => feed.error = friendlyError(e));
+      if (mounted) {
+        setState(() {
+          if (feed.events.isEmpty) {
+            feed.error = friendlyError(e);
+          } else {
+            feed.loadMoreFailed = true;
+          }
+        });
+      }
     } finally {
       if (mounted) {
         setState(() => feed.loading = false);
@@ -601,6 +615,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
         ),
       );
+    }
+    if (feed.loadMoreFailed) {
+      children.add(LoadMoreErrorRow(onRetry: () => _load(type)));
     }
     return RefreshIndicator(
       onRefresh: () => _load(type, reset: true),
