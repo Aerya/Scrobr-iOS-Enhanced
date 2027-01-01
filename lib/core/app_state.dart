@@ -23,6 +23,7 @@ import 'friendly_error.dart';
 import 'home_shortcuts.dart';
 import 'image_urls.dart';
 import 'secure_store.dart';
+import 'seerrng.dart';
 import 'server_security.dart';
 import 'session.dart';
 import 'timing.dart';
@@ -219,6 +220,7 @@ class AppState extends ChangeNotifier {
     await _migrateCredentialStorage();
     await _migrateLegacyAccountPrefs();
     _hydrateCachedSession();
+    await _restoreSeerr();
     await _migrateLegacyFollowingPrefs();
     await _loadWatchQueue();
     _lifecycle ??= AppLifecycleListener(
@@ -859,7 +861,56 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  String? _seerrAccount;
+  SeerrSession? _seerr;
+  bool _seerrReadFailed = false;
+  bool get seerrReadFailed =>
+      _seerrAccount == currentAccountKey && _seerrReadFailed;
+  SeerrSession? get seerr =>
+      isLoggedIn && currentAccountKey == _seerrAccount ? _seerr : null;
+
+  Future<void> _restoreSeerr() async {
+    final account = currentAccountKey;
+    if (!isLoggedIn || account == _seerrAccount) return;
+    SeerrSession? session;
+    var failed = false;
+    try {
+      session = await SeerrSession.load(account);
+    } catch (_) {
+      // A locked or corrupt keychain must not reroute a request to Scrob.
+      failed = true;
+    }
+    if (account != currentAccountKey || _seerrAccount == account) return;
+    _seerrAccount = account;
+    _seerrReadFailed = failed;
+    _seerr = session;
+  }
+
+  Future<void> setSeerr(String account, SeerrSession? session) async {
+    if (!isLoggedIn || currentAccountKey != account) {
+      throw const SeerrError('Scrob account changed. Please try again.');
+    }
+    final previous = seerr;
+    final saved = session == null
+        ? await SecureStore.delete(SeerrSession.key(account))
+        : await session.save(account);
+    if (!saved) {
+      throw const SeerrError('Secure storage unavailable. Try again.');
+    }
+    if (previous != null && previous != session) unawaited(previous.logout());
+    if (currentAccountKey != account) return;
+    _seerrAccount = account;
+    _seerrReadFailed = false;
+    _seerr = session;
+    notifyListeners();
+  }
+
   Future<void> logout() async {
+    final session = seerr;
+    if (session != null || seerrReadFailed) {
+      await SecureStore.delete(SeerrSession.key(currentAccountKey));
+      if (session != null) unawaited(session.logout());
+    }
     await _forgetCurrentAccount();
     await _clearCachedSession();
     await _clearCredentials(keepWatchQueue: false);
@@ -935,6 +986,7 @@ class AppState extends ChangeNotifier {
       await _prefs.setString(_kServer, server);
       await SecureStore.write('active_token', previousToken);
       await SecureStore.write('active_api_key', previousApiKey);
+      await _restoreSeerr();
       await _loadWatchQueue();
       notifyListeners();
       rethrow;
@@ -945,6 +997,8 @@ class AppState extends ChangeNotifier {
   /// used when switching accounts (the caller writes the next credentials).
   /// The response cache is kept so a failed switch can restore it untouched.
   void _clearCredentialsInMemory() {
+    _seerrAccount = null;
+    _seerr = null;
     token = null;
     apiKey = null;
     me = null;
@@ -961,6 +1015,7 @@ class AppState extends ChangeNotifier {
     final hasToken = token != null && token!.isNotEmpty;
     final hasApiKey = apiKey != null && apiKey!.isNotEmpty;
     if (!hasServer || (!hasToken && !hasApiKey)) return;
+    await _restoreSeerr();
     final account = SavedAccount(
       server: server,
       name: displayName,
@@ -1011,6 +1066,8 @@ class AppState extends ChangeNotifier {
     } else {
       await _prefs.remove(_watchQueueKey);
     }
+    _seerrAccount = null;
+    _seerr = null;
     token = null;
     apiKey = null;
     me = null;

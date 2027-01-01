@@ -5,12 +5,13 @@ import 'package:flutter/services.dart';
 class SecureStore {
   static const MethodChannel _channel = MethodChannel('com.dw.scrobr/secure');
 
-  static Future<String?> read(String key) async {
+  static Future<String?> read(String key, {bool strict = false}) async {
     try {
       return await _channel.invokeMethod<String>('get', {'key': key});
     } on MissingPluginException {
       return null;
     } on PlatformException {
+      if (strict) rethrow;
       return null;
     }
   }

@@ -13,6 +13,7 @@ import '../l10n/strings.dart';
 import '../widgets/comments.dart';
 import '../widgets/common.dart';
 import '../widgets/detail_header.dart';
+import '../widgets/seerr_panel.dart';
 import '../widgets/session.dart';
 import '../widgets/trakt_comments.dart';
 import '../widgets/watch_history_sheet.dart';
@@ -285,7 +286,9 @@ class _MovieBody extends StatelessWidget {
                       tmdbId: media.i('tmdb_id'),
                       onChanged: reload,
                     ),
-                    if (media.b('request_enabled'))
+                    if (!app.seerrReadFailed &&
+                        app.seerr == null &&
+                        media.b('request_enabled'))
                       _ActionPill(
                         icon: Icons.download_rounded,
                         label: media.s('request_status') ?? tr("Request"),
@@ -299,6 +302,16 @@ class _MovieBody extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (app.seerrReadFailed)
+                  Text(tr('Secure storage unavailable. Try again.')),
+                if (app.seerr case final session?)
+                  if (media.i('tmdb_id') case final id?)
+                    SeerrPanel(
+                      key: ValueKey((session, id)),
+                      session: session,
+                      tmdb: id,
+                      series: false,
+                    ),
               ],
             ),
           ),

@@ -14,6 +14,7 @@ import '../l10n/strings.dart';
 import '../widgets/comments.dart';
 import '../widgets/common.dart';
 import '../widgets/detail_header.dart';
+import '../widgets/seerr_panel.dart';
 import '../widgets/trakt_comments.dart';
 import 'season_screen.dart';
 import 'history_screen.dart';
@@ -569,7 +570,10 @@ class _ShowBody extends StatelessWidget {
                       onTap: () =>
                           _act(context, () => toggleCollect(context, show)),
                     ),
-                    if (show.b('request_enabled') && showId != null)
+                    if (!app.seerrReadFailed &&
+                        app.seerr == null &&
+                        show.b('request_enabled') &&
+                        showId != null)
                       _ShowAction(
                         icon: Icons.download_rounded,
                         label: show.s('request_status') ?? tr('Request'),
@@ -588,6 +592,16 @@ class _ShowBody extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (app.seerrReadFailed)
+                  Text(tr('Secure storage unavailable. Try again.')),
+                if (app.seerr case final session?)
+                  if (show.i('tmdb_id') case final id?)
+                    SeerrPanel(
+                      key: ValueKey((session, id)),
+                      session: session,
+                      tmdb: id,
+                      series: true,
+                    ),
               ],
             ),
           ),

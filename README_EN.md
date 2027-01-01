@@ -14,7 +14,7 @@ GitHub Actions keeps test builds for 3 days. IPAs published in Releases remain a
 
 **The interface is available in English and French.** Choose the language in the app settings, or follow the system language.
 
-**Movie and TV show requests through Seerr or SeerrCatalog, with a compatible Scrob server.** The "Request" button uses the destination enabled on your server. [Scrob Arvio](https://github.com/Aerya/scrob-arvio) provides both connectors; their availability in this fork does not mean they are already included in official Scrob.
+**Direct SeerrNG or server-managed Seerr and SeerrCatalog.** [Choose your connection](#direct-seerrng).
 
 The fork [checks Scrobr for updates](IOS.md#synchronisation) every three days. Automatic merges require a conflict-free integration and successful Flutter, Android and iOS checks on the same commit. After each automatic merge, GitHub publishes the tested IPA, its SHA-256 checksum, the source archive and the JSON file, then updates the AltStore and SideStore feed.
 
@@ -38,7 +38,23 @@ This update includes dropdown menu fixes from `material_ui` 1.13.0 and updates `
 - The optional Allo 1.2.4 font offers weight, roundness and optical-size controls, a live preview, saved preferences and reset to 400 / 10 / 10. The system font remains available.
 - Flutter dependencies and Android workflows include the original project's updates. The iOS port, widget, notifications and Seerr/SeerrCatalog requests are preserved.
 
-## Seerr and SeerrCatalog
+## Direct SeerrNG
+
+Open **Settings > SeerrNG**, enter the HTTPS address of your [SeerrNG](https://github.com/snapetech-org/seerrng) server and choose **Jellyfin / Emby** with your username or **Local account** with your email. Enter your password, tap **Connect SeerrNG** and check the account name.
+
+This optional connection belongs to the current Scrob profile on this device. The iOS Keychain stores the session without the password. No administrator key is needed. Plex, SSO and Quick Connect sign-in are not supported.
+
+Open a movie or series with a TMDB ID to see your SeerrNG account, availability, request status and watchlist membership.
+
+- **Add to watchlist** and **Remove from watchlist** update your personal SeerrNG watchlist. **Add to list** still manages Scrob lists.
+- **Request** creates a SeerrNG request after confirmation. Pick specific seasons or all missing seasons. Your server's permissions, quotas, approval rules and watchlist automation apply.
+- Tap refresh to check for external changes. If your session expires, disconnect and sign in again.
+
+Direct mode requires no SeerrCatalog or bridge. Errors never forward actions to another service.
+
+## Seerr and SeerrCatalog via Scrob
+
+This is the default mode. Use **Disconnect SeerrNG** to return to the request provider configured by your Scrob server. The following steps apply to [Scrob Arvio](https://github.com/Aerya/scrob-arvio).
 
 - **[Seerr](https://github.com/seerr-team/seerr)**: requests use the linked Seerr account and follow its permissions, quotas and approval rules.
 - **[SeerrCatalog](https://github.com/Aerya/Stremio-Seerr-Catalog)**: movies and TV shows are added directly to the linked personal catalog, without Seerr approval. SeerrCatalog is a Seerr connector for Stremio and [Ether-Remix](https://github.com/Remix-Media/Ether-Remix); adding an item does not guarantee immediate source availability.

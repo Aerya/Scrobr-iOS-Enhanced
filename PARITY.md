@@ -8,6 +8,10 @@ by source inspection.
 
 On iOS, account changes also clear local release reminders and the shared calendar widget snapshot. Notification preferences are retained.
 
+## Optional direct integration
+
+Settings > SeerrNG connects each Scrob profile to a personal HTTPS session. Movie and TV details support watchlist changes, availability and requests with season selection. Disconnecting restores the default Scrob request provider, including SeerrCatalog.
+
 ## Native screens
 
 | Web area | Android |

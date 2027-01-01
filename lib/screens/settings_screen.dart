@@ -31,6 +31,7 @@ import 'connections_screen.dart';
 import 'font_settings_screen.dart';
 import 'home_shortcuts_screen.dart';
 import 'notification_test_screen.dart';
+import 'seerr_settings.dart';
 import 'time_zone_screen.dart';
 
 part 'settings_notifications.dart';
@@ -53,6 +54,15 @@ class _SettingsScreenState extends State<SettingsScreen>
     _searchCtl.dispose();
     super.dispose();
   }
+
+  Widget _seerrTile(AppState app) => ListTile(
+    leading: const Icon(Icons.bookmarks_outlined),
+    title: const Text('SeerrNG'),
+    subtitle: Text(app.seerr?.name ?? tr('Personal watchlist and requests')),
+    trailing: const Icon(Icons.chevron_right_rounded),
+    onTap: () =>
+        pushScreen(context, SeerrSettings(account: app.currentAccountKey)),
+  );
 
   Widget _tvmazeDiscoveryTile(AppState app) {
     return SwitchListTile(
@@ -1092,6 +1102,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               ),
               onTap: _chooseLanguage,
             ),
+            _seerrTile(app),
             _tvmazeDiscoveryTile(app),
             _Section(tr("Notifications")),
             ..._notificationTiles(app),
@@ -1433,6 +1444,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               _Section(tr("Notifications")),
               ..._notificationTiles(app),
               _Section(tr("Library")),
+              _seerrTile(app),
               ListTile(
                 leading: const Icon(Icons.dns_outlined),
                 title: Text(tr("Connections")),

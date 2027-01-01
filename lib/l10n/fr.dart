@@ -1205,4 +1205,57 @@ const frenchMessages = <String, String>{
       "Le changement de date nécessite Scrob 2.45 ou une version ultérieure.",
   "Changed the date of {0} entries": "{0} entrées modifiées",
   "Changed the date of {0} of {1} entries": "{0} entrées modifiées sur {1}",
+  "Cannot reach SeerrNG. Check the URL and connection.":
+      "SeerrNG est inaccessible. Vérifiez l’adresse et la connexion.",
+  "Enter an HTTPS server URL without credentials.":
+      "Saisissez une adresse HTTPS sans identifiants.",
+  "Enter your username and password.":
+      "Saisissez votre identifiant et votre mot de passe.",
+  "No valid SeerrNG session. Sign in again.":
+      "Session SeerrNG expirée ou invalide. Reconnectez-vous.",
+  "Sign-in refused. Check your account and sign-in method.":
+      "Connexion refusée. Vérifiez vos identifiants et le mode de connexion.",
+  "Access denied. Check permissions, quota or sign in again.":
+      "Accès refusé. Vérifiez vos droits et quotas ou reconnectez-vous.",
+  "SeerrNG could not find this title or API endpoint.":
+      "Titre ou adresse d’API introuvable sur SeerrNG.",
+  "Already processed by SeerrNG. Refresh the status.":
+      "Déjà traité par SeerrNG. Actualisez le statut.",
+  "Too many requests. Try again later.":
+      "Trop de requêtes. Réessayez plus tard.",
+  "Redirect blocked. Enter the final HTTPS URL.":
+      "Redirection bloquée. Saisissez l’adresse HTTPS finale.",
+  "SeerrNG refused the operation. Check the server.":
+      "SeerrNG a refusé cette opération. Vérifiez le serveur.",
+  "Invalid SeerrNG response.": "Réponse SeerrNG invalide.",
+  "No seasons to request.": "Aucune saison à demander.",
+  "Request not confirmed. Refresh the status.":
+      "Demande non confirmée. Actualisez le statut.",
+  "Pending approval": "En attente de validation",
+  "Processing": "En cours de traitement",
+  "Partially available": "Partiellement disponible",
+  "Available": "Disponible",
+  "Blocked": "Bloqué",
+  "Not available": "Indisponible",
+  "Scrob account changed. Please try again.":
+      "Le compte Scrob a changé. Réessayez.",
+  "Secure storage unavailable. Try again.":
+      "Stockage sécurisé indisponible. Réessayez.",
+  "Personal watchlist and requests":
+      "Liste de souhaits personnelle et demandes",
+  "Scrob account: {0}": "Compte Scrob : {0}",
+  "Direct requests and watchlist are active. Disconnect to use the Scrob server again.": "Les demandes et la liste de souhaits passent par SeerrNG. Déconnectez-vous pour réutiliser le serveur Scrob.",
+  "Disconnect SeerrNG": "Déconnecter SeerrNG",
+  "Optional. Use your own SeerrNG account for this Scrob profile. Without it, requests keep using your Scrob server.": "Facultatif. Associez votre compte SeerrNG à ce profil Scrob. Sans connexion, les demandes passent toujours par le serveur Scrob.",
+  "SeerrNG server URL": "Adresse du serveur SeerrNG",
+  "Local account": "Compte local",
+  "Connect SeerrNG": "Connecter SeerrNG",
+  "Request as {0} on SeerrNG": "Demander sur SeerrNG avec le compte {0}",
+  "All missing seasons": "Toutes les saisons manquantes",
+  "Send request": "Envoyer la demande",
+  "SeerrNG settings": "Paramètres SeerrNG",
+  "{0} · On your watchlist": "{0} · Dans votre liste de souhaits",
+  "Remove from watchlist": "Retirer de ma liste de souhaits",
+  "Add to watchlist": "Ajouter à ma liste de souhaits",
+  "Request declined": "Demande refusée",
 };
