@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:scrobr/core/accounts.dart';
 import 'package:scrobr/core/api.dart';
 import 'package:scrobr/core/app_state.dart';
+import 'package:scrobr/core/calendar_notification_sync.dart';
 import 'package:scrobr/widgets/account_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,6 +16,30 @@ const _server = 'https://scrob.example';
 const _apiKey = 'scrob-key-1234567890-supersecret';
 const _otherKey = 'scrob-key-0987654321-othersecret';
 const _token = 'jwt-token-abcdef-secret';
+
+/// Records the methods called on the native notifications channel.
+class FakeNotifications {
+  final calls = <MethodCall>[];
+
+  Future<Object?> handle(MethodCall call) async {
+    calls.add(call);
+    if (call.method == 'syncEntries') {
+      final entries = ((call.arguments as Map)['entries'] as List?) ?? const [];
+      return <String, dynamic>{
+        'scheduled': entries.length,
+        'total': entries.length,
+        'exact': 0,
+        'fallback': entries.length,
+      };
+    }
+    if (call.method == 'reschedule') return 0;
+    if (call.method == 'permission') return true;
+    return null;
+  }
+
+  int count(String method) =>
+      calls.where((call) => call.method == method).length;
+}
 
 /// In-memory stand-in for Android's EncryptedSharedPreferences.
 class FakeSecureStore {
@@ -98,17 +123,19 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
   late FakeSecureStore secure;
+  late FakeNotifications notifications;
 
   Future<void> setUpChannels(Map<String, Object> initialPrefs) async {
     SharedPreferences.setMockInitialValues(initialPrefs);
     secure = FakeSecureStore();
+    notifications = FakeNotifications();
     messenger.setMockMethodCallHandler(
       const MethodChannel('com.dw.scrobr/secure'),
       secure.handle,
     );
     messenger.setMockMethodCallHandler(
       const MethodChannel('com.dw.scrobr/notifications'),
-      (call) async => null,
+      notifications.handle,
     );
   }
 
@@ -705,6 +732,219 @@ void main() {
         for (final row in rows) {
           expect(prefs.getString(row), isNot(contains('late')));
         }
+      },
+    );
+  });
+
+  group('reminders do not survive the account', () {
+    const calendarCache = 'scrobr_notification_calendar_cache';
+
+    Map<String, Object> withReminderSettings() => {
+      'scrobr_server': _server,
+      'scrobr_calendar_notifications': true,
+      'scrobr_notification_minutes': 60,
+      'scrobr_notify_shows': false,
+      'scrobr_notify_movies': true,
+      'scrobr_notification_exact': false,
+      calendarCache: '{"calendar":{"entries":[]}}',
+    };
+
+    Future<void> expectRemindersClearedButSettingsKept() async {
+      final prefs = await SharedPreferences.getInstance();
+      expect(notifications.count('clearEntries'), greaterThan(0));
+      expect(prefs.getString(calendarCache), isNull);
+      expect(prefs.getBool('scrobr_calendar_notifications'), isTrue);
+      expect(prefs.getInt('scrobr_notification_minutes'), 60);
+      expect(prefs.getBool('scrobr_notify_shows'), isFalse);
+      expect(prefs.getBool('scrobr_notify_movies'), isTrue);
+      expect(prefs.getBool('scrobr_notification_exact'), isFalse);
+    }
+
+    test('logout clears native reminders and the cached calendar', () async {
+      await setUpChannels(withReminderSettings());
+      secure.values['active_api_key'] = _apiKey;
+      final state = AppState(initialServer: _server, httpClient: fakeScrob());
+      addTearDown(state.dispose);
+      await state.init();
+      expect(notifications.count('clearEntries'), 0);
+
+      await state.logout();
+
+      await expectRemindersClearedButSettingsKept();
+      expect(state.calendarNotifications, isTrue);
+    });
+
+    test(
+      'addAccount clears native reminders and the cached calendar',
+      () async {
+        await setUpChannels(withReminderSettings());
+        secure.values['active_api_key'] = _apiKey;
+        final state = AppState(initialServer: _server, httpClient: fakeScrob());
+        addTearDown(state.dispose);
+        await state.init();
+        expect(notifications.count('clearEntries'), 0);
+
+        await state.addAccount();
+
+        await expectRemindersClearedButSettingsKept();
+      },
+    );
+
+    test(
+      'a successful switch clears reminders; a failed one keeps them',
+      () async {
+        await setUpChannels(withReminderSettings());
+        final client = fakeScrob(validKeys: {_apiKey, _otherKey});
+        final state = AppState(initialServer: _server, httpClient: client);
+        addTearDown(state.dispose);
+        await state.init();
+        await state.loginWithApiKey(_apiKey);
+        final firstId = state.currentAccountKey;
+        await state.addAccount();
+        await state.loginWithApiKey(_otherKey);
+        final secondId = state.currentAccountKey;
+        expect(secondId, isNot(firstId));
+        final clearBefore = notifications.count('clearEntries');
+        expect(clearBefore, greaterThan(0));
+
+        final first = state.accounts.firstWhere((a) => a.key == firstId);
+        await state.switchAccount(first);
+        expect(notifications.count('clearEntries'), clearBefore + 1);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString(calendarCache), isNull);
+
+        // A failed switch must not throw away the current account's reminders.
+        final bogusId = accountIdentity(server: _server, apiKey: 'bogus-key');
+        secure.values['account_api_key:$bogusId'] = 'bogus-key';
+        final bogus = SavedAccount(
+          server: _server,
+          name: 'Broken',
+          accountId: bogusId,
+        );
+        final clearBeforeFailure = notifications.count('clearEntries');
+        final beforeFailure = state.currentAccountKey;
+        await expectLater(
+          state.switchAccount(bogus),
+          throwsA(isA<ApiException>()),
+        );
+        expect(state.currentAccountKey, beforeFailure);
+        expect(notifications.count('clearEntries'), clearBeforeFailure);
+      },
+    );
+
+    test('expired-session credential clearing clears reminders', () async {
+      await setUpChannels(withReminderSettings());
+      secure.values['active_token'] = _token;
+      var expired = false;
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/auth/me')) {
+          if (expired) {
+            return http.Response(jsonEncode({'detail': 'expired'}), 401);
+          }
+          return http.Response(jsonEncode({'id': 7, 'username': 'alice'}), 200);
+        }
+        if (path.endsWith('/auth/settings')) {
+          return http.Response('{}', 200);
+        }
+        return http.Response('{}', 200);
+      });
+      final state = AppState(initialServer: _server, httpClient: client);
+      addTearDown(state.dispose);
+      await state.init();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(notifications.count('clearEntries'), 0);
+
+      expired = true;
+      await state.refresh();
+
+      await expectRemindersClearedButSettingsKept();
+      expect(state.isLoggedIn, isFalse);
+    });
+
+    test('an ordinary start and a session renewal clear nothing', () async {
+      await setUpChannels({
+        'scrobr_server': _server,
+        calendarCache: '{"calendar":{"entries":[]}}',
+      });
+      secure.values['active_token'] = _token;
+      const renewed = 'jwt-token-renewed-secret';
+      var renewedOnce = false;
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/auth/session/renew')) {
+          renewedOnce = true;
+          return http.Response(
+            jsonEncode({'access_token': renewed, 'expires_in': 3600}),
+            200,
+          );
+        }
+        if (path.endsWith('/auth/me') || path.endsWith('/auth/settings')) {
+          return http.Response(jsonEncode({'id': 7, 'username': 'alice'}), 200);
+        }
+        if (path.endsWith('/lists')) {
+          if (request.headers['Authorization'] == 'Bearer $_token' &&
+              !renewedOnce) {
+            return http.Response(jsonEncode({'detail': 'expired'}), 401);
+          }
+          return http.Response(jsonEncode({'lists': []}), 200);
+        }
+        return http.Response('{}', 200);
+      });
+      final state = AppState(initialServer: _server, httpClient: client);
+      addTearDown(state.dispose);
+      await state.init();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(notifications.count('clearEntries'), 0);
+
+      await state.get('/lists');
+
+      expect(renewedOnce, isTrue);
+      expect(state.token, renewed);
+      expect(notifications.count('clearEntries'), 0);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(calendarCache), isNotNull);
+    });
+
+    test(
+      'after logout the same account syncs its calendar immediately',
+      () async {
+        await setUpChannels({'scrobr_server': _server});
+        secure.values['active_api_key'] = _apiKey;
+        final state = AppState(initialServer: _server, httpClient: fakeScrob());
+        addTearDown(state.dispose);
+        await state.init();
+        state.calendarNotifications = true;
+
+        final day = DateTime.now().add(const Duration(days: 3));
+        final date =
+            '${day.year.toString().padLeft(4, '0')}-'
+            '${day.month.toString().padLeft(2, '0')}-'
+            '${day.day.toString().padLeft(2, '0')}';
+        final entries = [
+          {
+            'media_type': 'episode',
+            'air_date': date,
+            'show_tmdb_id': 100,
+            'show_title': 'Show',
+            'season_number': 1,
+            'episode_number': 1,
+            'episode_name': 'Episode',
+          },
+        ];
+
+        await syncCalendarNotificationsForApp(state, entries: entries);
+        expect(notifications.count('syncEntries'), 1);
+        // Unchanged and inside the two-minute window: skipped.
+        await syncCalendarNotificationsForApp(state, entries: entries);
+        expect(notifications.count('syncEntries'), 1);
+
+        await state.logout();
+        await state.loginWithApiKey(_apiKey);
+        await syncCalendarNotificationsForApp(state, entries: entries);
+        // The earlier signature/timestamp were reset, so this account's
+        // calendar is pushed again instead of being treated as unchanged.
+        expect(notifications.count('syncEntries'), 2);
       },
     );
   });

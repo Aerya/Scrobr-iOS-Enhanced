@@ -254,6 +254,15 @@ class CalendarNotifications {
     return summary;
   }
 
+  /// Clears every native release reminder that belongs to the current
+  /// account: pending alarms, posted notifications, stored entries and the
+  /// cached calendar. Notification settings are kept. No-op without the
+  /// Android plugin.
+  static Future<void> clearEntries() async {
+    CalendarNotificationDebugLog.add('clearEntries', 'request');
+    await _invoke<void>('clearEntries');
+  }
+
   static Future<bool> reschedule() async {
     final count = await _invoke<int>('reschedule');
     CalendarNotificationDebugLog.add('reschedule', 'scheduled=${count ?? 0}');

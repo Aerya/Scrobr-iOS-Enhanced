@@ -14,6 +14,7 @@ import 'api.dart';
 import 'api_cache.dart';
 import 'app_time.dart';
 import 'calendar_notification_plan.dart';
+import 'calendar_notification_sync.dart';
 import 'calendar_notifications.dart';
 import 'font_variants.dart';
 import 'fonts.dart';
@@ -34,6 +35,7 @@ const _kShowLibrary = 'scrobr_show_library';
 const _kCalendarDays = 'scrobr_calendar_days';
 const _kCalendarNotifications = 'scrobr_calendar_notifications';
 const _kNotificationMinutes = 'scrobr_notification_minutes';
+const _kNotificationCalendarCache = 'scrobr_notification_calendar_cache';
 const _kNotificationExact = 'scrobr_notification_exact';
 const _kTvmazeDiscovery = 'scrobr_tvmaze_discovery';
 const _kNotifyShows = 'scrobr_notify_shows';
@@ -911,6 +913,8 @@ class AppState extends ChangeNotifier {
         await _loadSession();
       }
       await _rememberCurrentAccount();
+      // The old account's reminders must not survive into the new session.
+      await _clearAccountReminders();
       await _loadWatchQueue();
       notifyListeners();
     } catch (e) {
@@ -1020,7 +1024,21 @@ class AppState extends ChangeNotifier {
     _clearWatchQueue();
     if (!keepWatchQueue) _discardedQueues[owner] = _queueGeneration;
     _clearGetCache();
+    await _clearAccountReminders();
     if (notify) notifyListeners();
+  }
+
+  /// Account-bound calendar reminders belong to the session that created
+  /// them. Drop the native entries, alarms, posted notifications and the
+  /// cached calendar, and forget the sync state so the next account pushes
+  /// immediately instead of being treated as unchanged. Notification settings
+  /// (enabled, lead time, categories) are kept.
+  Future<void> _clearAccountReminders() async {
+    resetCalendarNotificationSync();
+    if (_prefs.containsKey(_kNotificationCalendarCache)) {
+      await _prefs.remove(_kNotificationCalendarCache);
+    }
+    await CalendarNotifications.clearEntries();
   }
 
   Future<void> setServer(String value) async {

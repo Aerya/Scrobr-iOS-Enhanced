@@ -237,6 +237,36 @@ object CalendarNotificationStore {
         prefs(context).edit().remove(SCHEDULED_KEY).commit()
     }
 
+    /** Notification ids that may currently be displayed, for sign-out cleanup. */
+    fun notificationIds(context: Context): List<Int> {
+        val raw = prefs(context).getString(IDS_KEY, null) ?: return emptyList()
+        return try {
+            val ids = JSONObject(raw)
+            ids.keys().asSequence().mapNotNull { key ->
+                ids.optInt(key, 0).takeIf { it > 0 }
+            }.toList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Removes every stored release entry, alarm record and notification id,
+     * plus the background worker's cached calendar. Notification settings
+     * (enabled, lead time, categories) are deliberately kept.
+     */
+    fun clearEntries(context: Context) {
+        prefs(context)
+            .edit()
+            .remove(ENTRIES_KEY)
+            .remove(SCHEDULED_KEY)
+            .remove(IDS_KEY)
+            .remove(NEXT_ID_KEY)
+            .remove(CalendarServerApi.CACHE_KEY)
+            .commit()
+        runCatching { CalendarWidgetProvider.updateAll(context) }
+    }
+
     /** Stable notification id for a key, with a collision probe. */
     fun notificationIdFor(context: Context, key: String): Int {
         val prefs = prefs(context)
