@@ -47,4 +47,11 @@ Le workflow `iOS` utilise Flutter 3.50.0 sur macOS. Il analyse le code, exécute
 
 GitHub est la source de travail. Forgejo en est un miroir en lecture seule : ne pas développer directement dans cette copie.
 
-Le workflow hebdomadaire ou manuel `Proposer les mises à jour upstream` actualise uniquement `sync/upstream` et propose une PR vers `main`. Il ne fusionne jamais la PR, ne réinitialise pas `main` et ne modifie pas les tags. Après revue, conserver les adaptations iOS lors de la résolution des conflits et relancer Android/iOS. GitHub doit autoriser la création de PR par Actions.
+[Synchroniser Scrobr](https://github.com/Aerya/Scrobr-iOS-Enhanced/actions/workflows/upstream-sync.yml) compare `main` à [driftywinds/scrobr](https://github.com/driftywinds/scrobr) tous les trois jours à partir du 1er janvier 2027. GitHub déclenche le calendrier chaque jour à 07 h 23 UTC. Le calcul en jours UTC évite les intervalles trop courts en fin de mois. Le lancement manuel sur `main` force une vérification.
+
+- Si Git détecte un conflit, le workflow s'arrête avant toute publication. Consulter le journal, résoudre les conflits sur une branche dédiée et faire valider la PR.
+- En l'absence de conflit, la branche `sync/upstream` reçoit le commit de fusion. Les fichiers de `.github/workflows/` et le script de synchronisation restent ceux du fork. Le résumé signale les modifications à reprendre manuellement. Aucun jeton personnel n'est nécessaire.
+- La PR est créée ou actualisée par Actions. Le workflow appelle directement les contrôles Flutter, Android et iOS sur ce commit, même si les exécutions supplémentaires de la PR attendent une approbation. Un échec laisse la PR ouverte.
+- La fusion en avance rapide exige le même commit validé par les trois contrôles, une PR ouverte et fusionnable et une branche `main` inchangée. Aucun tag, aucune publication ni modification du flux AltStore ne sont déclenchés par la synchronisation.
+
+GitHub doit autoriser la création de PR par Actions. Le test `bash .github/scripts/upstream-sync-test.sh` s'exécute sous Linux dans des dépôts temporaires.

@@ -16,6 +16,8 @@ GitHub Actions keeps test builds for 3 days. IPAs published in Releases remain a
 
 **Movie and TV show requests through Seerr or SeerrCatalog, with a compatible Scrob server.** The "Request" button uses the destination enabled on your server. [Scrob Arvio](https://github.com/Aerya/scrob-arvio) provides both connectors; their availability in this fork does not mean they are already included in official Scrob.
 
+The fork [checks Scrobr for updates](IOS.md#synchronisation) every three days. Automatic merges require a conflict-free integration and successful Flutter, Android and iOS checks on the same commit. IPA releases remain separate.
+
 ## Since Scrobr 1.13.9
 
 Queued watch actions stay with their account. Switching accounts clears iOS reminders and the widget calendar while keeping notification preferences. The client also prevents API keys from being forwarded on redirects.

@@ -1,38 +1,107 @@
-name: Proposer les mises à jour upstream
+name: Synchroniser Scrobr
 on:
   schedule:
-    - cron: '23 7 * * 1'
+    - cron: '23 7 * * *'
   workflow_dispatch:
+
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+
 concurrency:
   group: upstream-sync
   cancel-in-progress: false
+
 jobs:
-  propose:
-    if: github.repository == 'Aerya/Scrobr-iOS-Enhanced'
+  prepare:
+    if: github.repository == 'Aerya/Scrobr-iOS-Enhanced' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      candidate: ${{ steps.pr.outputs.candidate }}
+      number: ${{ steps.pr.outputs.number }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Proposer une PR sans modifier main
+      - name: Vérifier la cadence et préparer la fusion
+        id: merge
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          git remote add upstream https://github.com/driftywinds/scrobr.git
-          git fetch upstream main
-          if git merge-base --is-ancestor upstream/main origin/main; then exit 0; fi
-          PREVIOUS=$(git ls-remote origin refs/heads/sync/upstream | cut -f1)
-          git push --force-with-lease="refs/heads/sync/upstream:$PREVIOUS" origin upstream/main:refs/heads/sync/upstream
-          if [ "$(gh pr list --repo "$REPOSITORY" --head sync/upstream --base main --state open --json number --jq length)" = 0 ]; then
-            cat > /tmp/upstream-pr.md <<'BODY'
-          Intégrer les nouveautés de driftywinds/scrobr tout en conservant le portage iOS du fork.
-
-          Cette PR est proposée uniquement : aucune fusion automatique. Résoudre les éventuels conflits en préservant ios/, les adaptations de plateforme et les workflows iOS. Exécuter les tests et les compilations Android/iOS avant fusion.
-          BODY
-            gh pr create --repo "$REPOSITORY" --base main --head sync/upstream --title "Intégrer les nouveautés upstream en préservant iOS" --body-file /tmp/upstream-pr.md
+          if [[ "$EVENT" == schedule ]] && ! bash .github/scripts/upstream-sync.sh due "$(date -u +%F)"; then
+            echo "Vérification tous les trois jours. Rien à faire aujourd'hui." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch --no-tags https://github.com/driftywinds/scrobr.git refs/heads/main
+          bash .github/scripts/upstream-sync.sh prepare FETCH_HEAD
+      - name: Proposer le commit à tester
+        id: pr
+        if: steps.merge.outputs.candidate != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ steps.merge.outputs.candidate }}
+        run: |
+          set -euo pipefail
+          branch=sync/upstream
+          old=$(git rev-parse -q --verify "origin/$branch" || true)
+          if [[ -n "$old" ]] && ! git merge-base --is-ancestor "$old" HEAD; then
+            [[ $(git show -s --format=%ae "$old") == '41898282+github-actions[bot]@users.noreply.github.com' ]] || {
+              echo "::error::Branche de synchronisation modifiée manuellement."
+              exit 1
+            }
+          fi
+          git push --force-with-lease="refs/heads/$branch:$old" origin "$CANDIDATE:refs/heads/$branch"
+          number=$(gh pr list -R "$GITHUB_REPOSITORY" --head "$branch" --base main --state open --json number --jq '.[0].number // empty')
+          if [[ -z "$number" ]]; then
+            url=$(gh pr create -R "$GITHUB_REPOSITORY" --head "$branch" --base main \
+              --title "Synchroniser Scrobr avec le dépôt d’origine" \
+              --body "Fusion automatique après validation Flutter, Android et iOS du commit proposé. Les workflows du fork sont conservés. Voir [les exécutions](https://github.com/$GITHUB_REPOSITORY/actions/workflows/upstream-sync.yml).")
+            number=${url##*/}
+          fi
+          [[ "$number" =~ ^[0-9]+$ ]]
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "candidate=$CANDIDATE" >> "$GITHUB_OUTPUT"
+
+  ci:
+    needs: prepare
+    if: needs.prepare.outputs.candidate != ''
+    uses: ./.github/workflows/ci.yml
+    with:
+      candidate: ${{ needs.prepare.outputs.candidate }}
+
+  ios:
+    needs: prepare
+    if: needs.prepare.outputs.candidate != ''
+    uses: ./.github/workflows/ios.yml
+    permissions:
+      contents: write # Required by the tag-only publish job. The build is read-only.
+    with:
+      candidate: ${{ needs.prepare.outputs.candidate }}
+
+  merge:
+    needs: [prepare, ci, ios]
+    if: >-
+      needs.ci.result == 'success' && needs.ios.result == 'success' &&
+      needs.prepare.outputs.candidate != '' &&
+      needs.ci.outputs.tested == needs.prepare.outputs.candidate &&
+      needs.ios.outputs.tested == needs.prepare.outputs.candidate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Fusionner uniquement le commit testé
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ needs.prepare.outputs.candidate }}
+          PR: ${{ needs.prepare.outputs.number }}
+        run: bash .github/scripts/upstream-sync.sh promote "$CANDIDATE" "$PR"

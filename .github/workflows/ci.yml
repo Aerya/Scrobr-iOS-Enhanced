@@ -1,6 +1,14 @@
 name: CI
 
 on:
+  workflow_call:
+    inputs:
+      candidate:
+        required: true
+        type: string
+    outputs:
+      tested:
+        value: ${{ jobs.analyze-and-test.outputs.tested == jobs.android-build.outputs.tested && jobs.android-build.outputs.tested || '' }}
   pull_request:
   push:
     branches:
@@ -11,9 +19,17 @@ permissions:
 
 jobs:
   analyze-and-test:
+    outputs:
+      tested: ${{ steps.verified.outputs.sha }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.candidate || github.sha }}
+          persist-credentials: false
+
+      - name: Test upstream sync
+        run: bash .github/scripts/upstream-sync-test.sh
 
       - name: Test release version selection
         run: bash .github/scripts/release-version-test.sh
@@ -47,12 +63,20 @@ jobs:
 
       - name: Test
         run: flutter test
+      - name: Record tested commit
+        id: verified
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   android-build:
+    outputs:
+      tested: ${{ steps.verified.outputs.sha }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.candidate || github.sha }}
+          persist-credentials: false
 
       - name: Set up Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
@@ -109,7 +133,7 @@ jobs:
           gv=$(echo "$dist" | sed -e 's/^gradle-//' -e 's/-[a-z]*$//')
           if [ -f android/gradlew ]; then
             echo "Using android/gradlew (Gradle $gv)"
-            (cd android && ./gradlew --no-daemon --version | grep -m1 '^Gradle ')
+            (cd android && ./gradlew --no-daemon --version | grep '^Gradle ')
             (cd android && ./gradlew --no-daemon :app:testDebugUnitTest --console=plain)
           else
             home=${GRADLE_USER_HOME:-$HOME/.gradle}
@@ -123,6 +147,9 @@ jobs:
               echo "::error::android/local.properties is missing; the APK build did not generate it"
               exit 1
             }
-            GRADLE_USER_HOME=$home "$bin" -p android --no-daemon --version | grep -m1 '^Gradle '
+            GRADLE_USER_HOME=$home "$bin" -p android --no-daemon --version | grep '^Gradle '
             GRADLE_USER_HOME=$home "$bin" -p android --no-daemon :app:testDebugUnitTest --console=plain
           fi
+      - name: Record tested commit
+        id: verified
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

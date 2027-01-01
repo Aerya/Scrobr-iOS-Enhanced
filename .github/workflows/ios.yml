@@ -1,5 +1,13 @@
 name: iOS
 on:
+  workflow_call:
+    inputs:
+      candidate:
+        required: true
+        type: string
+    outputs:
+      tested:
+        value: ${{ jobs.build.outputs.tested }}
   push:
     branches: [main]
     tags: ['v*', 'ios-v*']
@@ -8,14 +16,21 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ inputs.candidate || github.ref }}
   cancel-in-progress: false
 jobs:
   build:
+    outputs:
+      tested: ${{ steps.verified.outputs.sha }}
+    permissions:
+      contents: read
     runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.candidate || github.sha }}
+          persist-credentials: false
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           flutter-version: '3.50.0'
@@ -90,8 +105,12 @@ jobs:
             build/ios-tests.xcresult
             build/ios-launch.png
           if-no-files-found: ignore
+
+      - name: Record tested commit
+        id: verified
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   publish:
-    if: startsWith(github.ref, 'refs/tags/') && github.event_name != 'pull_request'
+    if: inputs.candidate == '' && startsWith(github.ref, 'refs/tags/') && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     permissions:

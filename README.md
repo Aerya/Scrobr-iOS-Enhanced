@@ -16,6 +16,8 @@ GitHub Actions conserve les builds de test pendant 3 jours. Les IPA publiés dan
 
 **Demandes de films et de séries via Seerr ou SeerrCatalog, avec un serveur Scrob compatible.** Le bouton "Demander" utilise la destination activée sur votre serveur. [Scrob Arvio](https://github.com/Aerya/scrob-arvio) propose les deux connecteurs ; leur présence dans ce fork ne signifie pas qu'ils sont déjà disponibles dans Scrob officiel.
 
+Le fork [vérifie les changements de Scrobr](IOS.md#synchronisation) tous les trois jours. La fusion automatique exige une intégration sans conflit et la réussite des tests Flutter, Android et iOS sur le même commit. Les publications IPA restent séparées.
+
 ## Depuis Scrobr 1.13.9
 
 Les actions de visionnage en attente restent liées à leur compte. Lors d'un changement de compte, iOS efface les rappels et vide le calendrier du widget en conservant les réglages. Le client bloque aussi la transmission de la clé API lors des redirections.
