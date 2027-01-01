@@ -228,19 +228,37 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
             title: Text(tr("Libraries")),
             content: SizedBox(
               width: 340,
-              child: ListView(
-                shrinkWrap: true,
-                children: libraries.map((lib) {
-                  final key = libraryRowKey(lib);
-                  return CheckboxListTile(
-                    value: selected.contains(key),
-                    title: Text(lib.s('name') ?? key),
-                    subtitle: Text(lib.s('type') ?? ''),
-                    onChanged: (on) => setState(() {
-                      on == true ? selected.add(key) : selected.remove(key);
-                    }),
-                  );
-                }).toList(),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (libraries.isNotEmpty && selected.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        tr("No libraries selected: all libraries are synced"),
+                        style: const TextStyle(fontSize: 12, color: kMuted),
+                      ),
+                    ),
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: libraries.map((lib) {
+                        final key = libraryRowKey(lib);
+                        return CheckboxListTile(
+                          value: selected.contains(key),
+                          title: Text(lib.s('name') ?? key),
+                          subtitle: Text(lib.s('type') ?? ''),
+                          onChanged: (on) => setState(() {
+                            on == true
+                                ? selected.add(key)
+                                : selected.remove(key);
+                          }),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ],
               ),
             ),
             actions: [
