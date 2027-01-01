@@ -23,7 +23,7 @@ jobs:
   apply:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -31,15 +31,28 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
           files=()
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            files=("docs/releases/${{ inputs.tag }}.md")
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            tag=$(bash .github/scripts/release-notes-tag.sh "$INPUT_TAG")
+            files=("docs/releases/$tag.md")
           else
+            # The push event's before SHA covers every commit in the push.
+            before=${PUSH_BEFORE:-}
+            if [[ $before =~ ^0+$ ]]; then before=; fi
+            if [ -n "$before" ] && git cat-file -e "${before}^{commit}" 2>/dev/null; then
+              base=$before
+            else
+              echo "::warning::Before SHA is unavailable; diffing against HEAD~1"
+              base=HEAD~1
+            fi
             while IFS= read -r changed; do
               [ -n "$changed" ] && files+=("$changed")
-            done < <(git diff --name-only HEAD~1 HEAD -- 'docs/releases/*.md' || true)
+            done < <(git diff --name-only "$base" HEAD -- 'docs/releases/*.md' || true)
           fi
           if [ ${#files[@]} -eq 0 ]; then
             echo "No notes files changed"
