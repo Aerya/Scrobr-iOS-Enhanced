@@ -1138,7 +1138,13 @@ class AppState extends ChangeNotifier {
     final body = watchBodyFor(media);
     if (key == null || body == null) return false;
     return _enqueueWatch(
-      QueuedWatch(key: key, label: watchLabelFor(media), body: body),
+      QueuedWatch(
+        key: key,
+        label: watchLabelFor(media),
+        // The tap is the play time. Without it the server would stamp the
+        // play when the queue finally flushes, possibly much later.
+        body: {...body, 'watched_at': watchTimestamp(DateTime.now())},
+      ),
     );
   }
 

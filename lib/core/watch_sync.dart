@@ -87,6 +87,11 @@ Map<String, dynamic>? watchBodyFor(Map<String, dynamic> media) {
   return {'media_type': type, 'tmdb_id': tmdb, 'completed': true};
 }
 
+/// The `watched_at` the history endpoint expects: an ISO-8601 instant in UTC.
+/// The server records the date as sent (converted to UTC on the server), so
+/// sending the tap time in UTC keeps the play at the moment it was marked.
+String watchTimestamp(DateTime time) => time.toUtc().toIso8601String();
+
 String? watchKeyFor(Map<String, dynamic> media) {
   final type = normalizedMediaType(media);
   if (type == null) return null;

@@ -700,6 +700,89 @@ void main() {
     await state.logout();
   });
 
+  test('a queued watch records the tap time in UTC and sends it', () async {
+    await setUpChannels({'scrobr_server': _server});
+    final sent = <Map<String, dynamic>>[];
+    final client = MockClient((request) async {
+      final path = request.url.path;
+      if (path.endsWith('/history') && request.method == 'POST') {
+        sent.add(jsonDecode(request.body) as Map<String, dynamic>);
+        return http.Response(jsonEncode(true), 200);
+      }
+      if (path.endsWith('/auth/me') || path.endsWith('/auth/settings')) {
+        return http.Response(jsonEncode({'detail': 'Not authenticated'}), 401);
+      }
+      if (path.endsWith('/lists')) {
+        return http.Response(jsonEncode({'lists': []}), 200);
+      }
+      return http.Response(jsonEncode({'items': []}), 200);
+    });
+    final state = AppState(initialServer: _server, httpClient: client);
+    addTearDown(state.dispose);
+    await state.init();
+    await state.loginWithApiKey(_apiKey);
+    final before = DateTime.now().toUtc().subtract(const Duration(seconds: 1));
+    expect(state.queueWatch(_episode(1, 1)), isTrue);
+    final after = DateTime.now().toUtc().add(const Duration(seconds: 1));
+    final queued = state.watchQueue.single;
+    final stamp = queued.body['watched_at'] as String?;
+    expect(stamp, isNotNull);
+    expect(stamp, endsWith('Z'));
+    final parsed = DateTime.parse(stamp!);
+    expect(parsed.isUtc, isTrue);
+    expect(parsed.isBefore(before), isFalse);
+    expect(parsed.isAfter(after), isFalse);
+    // The time survives a restart: storage holds the same UTC value.
+    final prefs = await SharedPreferences.getInstance();
+    final stored = (jsonDecode(
+      prefs.getString('scrobr_watch_queue:${state.currentAccountKey}') ?? '[]',
+    ) as List).cast<Map>().single;
+    expect((stored['body'] as Map)['watched_at'], stamp);
+    await state.flushWatchQueue();
+    expect(sent, hasLength(1));
+    expect(sent.single['watched_at'], stamp);
+    expect(sent.single['completed'], isTrue);
+    await state.logout();
+  });
+
+  test('a queue stored by an older version still loads and sends', () async {
+    final id = accountIdentity(server: _server, apiKey: _apiKey);
+    await setUpChannels({
+      'scrobr_server': _server,
+      'scrobr_watch_queue:$id': jsonEncode([
+        {
+          'key': 'movie:9',
+          'label': 'Old movie',
+          'body': {'media_type': 'movie', 'tmdb_id': 9, 'completed': true},
+        },
+      ]),
+    });
+    secure.values['active_api_key'] = _apiKey;
+    final sent = <Map<String, dynamic>>[];
+    final client = MockClient((request) async {
+      final path = request.url.path;
+      if (path.endsWith('/history') && request.method == 'POST') {
+        sent.add(jsonDecode(request.body) as Map<String, dynamic>);
+        return http.Response(jsonEncode(true), 200);
+      }
+      if (path.endsWith('/auth/me') || path.endsWith('/auth/settings')) {
+        return http.Response(jsonEncode({'detail': 'Not authenticated'}), 401);
+      }
+      return http.Response(jsonEncode({'items': []}), 200);
+    });
+    final state = AppState(initialServer: _server, httpClient: client);
+    addTearDown(state.dispose);
+    await state.init();
+    expect(state.watchQueue.single.key, 'movie:9');
+    expect(state.watchQueue.single.body.containsKey('watched_at'), isFalse);
+    await state.flushWatchQueue();
+    expect(sent, [
+      {'media_type': 'movie', 'tmdb_id': 9, 'completed': true},
+    ]);
+    expect(state.watchQueue, isEmpty);
+    await state.logout();
+  });
+
   test('a late flush does not recreate a logged-out queue', () async {
     await setUpChannels({'scrobr_server': _server});
     final started = Completer<void>();

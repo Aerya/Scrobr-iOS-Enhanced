@@ -34,6 +34,16 @@ void main() {
     expect(watchKeyFor({'type': 'movie'}), isNull);
   });
 
+  test('watch timestamps are ISO-8601 instants in UTC', () {
+    expect(
+      watchTimestamp(DateTime.utc(2026, 3, 4, 5, 6, 7)),
+      '2026-03-04T05:06:07.000Z',
+    );
+    final local = DateTime(2026, 3, 4, 10, 36, 7);
+    expect(watchTimestamp(local), local.toUtc().toIso8601String());
+    expect(watchTimestamp(local), endsWith('Z'));
+  });
+
   test('only 400 and 422 are permanent rejections', () {
     for (final status in const [400, 422]) {
       expect(
