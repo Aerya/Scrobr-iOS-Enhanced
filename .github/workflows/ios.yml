@@ -6,6 +6,8 @@ on:
         required: true
         type: string
     outputs:
+      ipa_sha256:
+        value: ${{ jobs.build.outputs.ipa_sha256 }}
       tested:
         value: ${{ jobs.build.outputs.tested }}
   push:
@@ -22,6 +24,7 @@ jobs:
   build:
     outputs:
       tested: ${{ steps.verified.outputs.sha }}
+      ipa_sha256: ${{ steps.package.outputs.ipa_sha256 }}
     permissions:
       contents: read
     runs-on: macos-15
@@ -48,12 +51,14 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
+          BUILD_NUMBER=$(python3 scripts/ios_release.py build altstore.json "$BUILD_NUMBER")
           VERSION=$(sed -n 's/^version: \([0-9.]*\).*/\1/p' pubspec.yaml)
           if [ "$REF_TYPE" = tag ]; then
             VERSION=$(echo "$REF_NAME" | sed -E 's/^(ios-)?v([0-9]+\.[0-9]+\.[0-9]+).*$/\2/')
           fi
           flutter build ios --release --no-codesign --build-name="$VERSION" --build-number="$BUILD_NUMBER" --dart-define=APP_VERSION="$VERSION"
       - name: Package IPA
+        id: package
         run: |
           mkdir -p build/ipa/Payload
           cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
@@ -69,6 +74,7 @@ jobs:
           cd build/ipa
           zip -qry Scrobr.ipa Payload
           shasum -a 256 Scrobr.ipa > Scrobr.ipa.sha256
+          echo "ipa_sha256=$(cut -d' ' -f1 Scrobr.ipa.sha256)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           retention-days: 3

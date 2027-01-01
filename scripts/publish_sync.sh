@@ -13,7 +13,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 git show origin/main:altstore.json > "$tmp/previous.json"
 previous=$(jq -er '.apps[0].versions[0].downloadURL | split("/")[-2]' "$tmp/previous.json")
-[[ "$previous" =~ ^ios-v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]
+[[ "$previous" =~ ^(ios-)?v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]
 if [[ $(jq -r '.apps[0].versions[0].sha256' "$tmp/previous.json") == "$digest" ]]; then
   [[ $(git rev-parse "refs/tags/$previous^{commit}") == "$sha" ]]
   echo "Publication déjà effectuée pour $sha."

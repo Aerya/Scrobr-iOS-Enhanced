@@ -87,7 +87,7 @@ jobs:
     needs: [prepare, ci, ios]
     if: >-
       needs.ci.result == 'success' && needs.ios.result == 'success' &&
-      needs.prepare.outputs.candidate != '' &&
+      needs.prepare.outputs.candidate != '' && needs.ios.outputs.ipa_sha256 != '' &&
       needs.ci.outputs.tested == needs.prepare.outputs.candidate &&
       needs.ios.outputs.tested == needs.prepare.outputs.candidate
     runs-on: ubuntu-latest
@@ -105,3 +105,33 @@ jobs:
           CANDIDATE: ${{ needs.prepare.outputs.candidate }}
           PR: ${{ needs.prepare.outputs.number }}
         run: bash .github/scripts/upstream-sync.sh promote "$CANDIDATE" "$PR"
+
+  publish:
+    needs: [prepare, ios, merge]
+    if: needs.merge.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: ios-publish
+      cancel-in-progress: false
+    steps:
+      # Run the publisher from the trusted pre-merge commit. The candidate
+      # supplies the tested binary and source archive only.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: scrobr-ios-unsigned
+          path: dist
+      - name: Publier l’IPA validé et les sources puis actualiser AltStore et SideStore
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ needs.prepare.outputs.candidate }}
+          DIGEST: ${{ needs.ios.outputs.ipa_sha256 }}
+        run: |
+          git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+          bash scripts/publish_sync.sh "$CANDIDATE" "$DIGEST"

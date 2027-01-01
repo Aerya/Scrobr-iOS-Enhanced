@@ -24,6 +24,9 @@ cd fork
 git remote add origin ../origin
 mkdir -p .github/workflows .github/scripts
 echo original > .github/workflows/ci.yml
+mkdir -p scripts
+echo original > scripts/publish_sync.sh
+echo original > altstore.json
 echo original > shared
 git add .
 git commit -qm initial
@@ -40,6 +43,8 @@ bash "$script" prepare upstream
 [[ ! -s "$GITHUB_OUTPUT" ]]
 
 git switch -q upstream
+echo modified > scripts/publish_sync.sh
+echo modified > altstore.json
 echo modified > .github/workflows/ci.yml
 echo added > .github/workflows/new.yml
 mkdir -p .github/scripts
@@ -50,7 +55,7 @@ git commit -qm update
 git switch -q main
 bash "$script" prepare upstream > "$tmp/log"
 candidate=$(cut -d= -f2 "$GITHUB_OUTPUT")
-git diff --exit-code main "$candidate" -- .github/workflows .github/scripts/upstream-sync.sh
+git diff --exit-code main "$candidate" -- .github/workflows .github/scripts/upstream-sync.sh scripts altstore.json
 git merge-base --is-ancestor upstream "$candidate"
 [[ $(git show "$candidate:app") == updated ]]
 [[ $(git show "$candidate:shared") == fork ]]

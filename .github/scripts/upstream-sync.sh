@@ -3,6 +3,7 @@ set -euo pipefail
 
 # The checkout stays on trusted main. Never run files from the merge with
 # the write token. git merge-tree exits nonzero on any conflict.
+protected=(.github/workflows .github/scripts/upstream-sync.sh scripts altstore.json)
 case "${1:-}" in
   due)
     # Anchor in UTC, including across month and year boundaries.
@@ -24,9 +25,8 @@ case "${1:-}" in
     fi
 
     # A GitHub Actions token cannot push new workflow definitions. Preserve
-    # the fork's workflows and the privileged sync script, even on additions
+    # the fork's workflows, feed and privileged publishing tools, even on additions
     # and deletions. The upstream commit remains the second parent.
-    protected=(.github/workflows .github/scripts/upstream-sync.sh)
     if ! git diff --quiet "$base" "$tree" -- "${protected[@]}"; then
       echo "::warning::Fichiers réservés au fork, à examiner manuellement."
       git diff --name-status "$base" "$tree" -- "${protected[@]}" >> "$GITHUB_STEP_SUMMARY"
@@ -46,7 +46,7 @@ case "${1:-}" in
     [[ $(git rev-parse "$candidate^1") == "$GITHUB_SHA" ]]
     [[ $(git rev-parse origin/main) == "$GITHUB_SHA" ]]
     [[ $(git rev-parse origin/sync/upstream) == "$candidate" ]]
-    git diff --exit-code "$GITHUB_SHA" "$candidate" -- .github/workflows .github/scripts/upstream-sync.sh
+    git diff --exit-code "$GITHUB_SHA" "$candidate" -- "${protected[@]}"
     status=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$3" \
       --jq '[.state,.draft,.base.ref,.base.sha,.head.repo.full_name,.head.ref,.head.sha,.mergeable,(.mergeable_state == "clean" or .mergeable_state == "unstable")] | @tsv')
     expected=$(printf 'open\tfalse\tmain\t%s\t%s\tsync/upstream\t%s\ttrue\ttrue' "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$candidate")

@@ -31,6 +31,11 @@ jobs:
       - name: Test upstream sync
         run: bash .github/scripts/upstream-sync-test.sh
 
+      - name: Test iOS publication and feed
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+          bash .github/scripts/publish-sync-test.sh
+
       - name: Test release version selection
         run: bash .github/scripts/release-version-test.sh
 
