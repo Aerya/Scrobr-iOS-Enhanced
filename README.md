@@ -76,7 +76,9 @@ also depends on your Android permissions and Obtainium settings.
 - Optimistic watch actions from Home: mark several episodes without waiting for
   each server sync; the row advances to the next real episode and the queued
   marks flush after 5 seconds of inactivity. A sync icon shows pending, sending
-  and last-batch state.
+  and last-batch state. A watch the server permanently rejects is dropped on
+  its own with one notice while the rest of the queue is still sent; temporary
+  failures keep the whole queue in order.
 - Discover: trending, now playing / on air, upcoming / new episodes, top rated,
   for you, hidden gems and streaming rows for movies and shows. Rows load
   independently. Opening the other tab starts its requests on demand.
@@ -109,13 +111,26 @@ also depends on your Android permissions and Obtainium settings.
 - Screen readers can open or select media cards, hear ratings and watched
   status, and use the available long-press and Mark watched actions.
 - The Mark watched shortcut on posters has a 48 × 48 logical pixel tap target.
-- Actions: mark watched/unwatched (item, season or show), 1–10 ratings,
+- Actions: mark watched/unwatched (item, season or show; season actions use the
+  episode order currently shown). Undoing an unwatch puts every removed play
+  back at its original date (plays without a known date stay undated); Undo is
+  only offered when the plays could be read first. 1–10 ratings,
   comments with spoilers, Trakt community comments (when enabled), add to list,
   collect/request, drop/undrop, rewatch, trailer launch and timed manual
   watching sessions.
 - Request movies and TV shows from their detail pages when requests are
   enabled on the Scrob server; the page refreshes after a successful request.
 - Watch history with date grouping, filters, per-entry delete and unwatch.
+  History and list edits refresh the screens that depend on them (Home, Shelf,
+  History), so the next visit shows the current state.
+  Select several entries to delete them at once after a confirmation that
+  states the count; they go in chunks of up to 1000, with an older server
+  falling back to per-entry deletes. Entries that could not be deleted stay
+  selected and the result reports both counts.
+  In selection mode, **Change date** opens the usual date and time pickers
+  and moves the selected entries to that time in one request per 1000 ids.
+  Servers older than Scrob 2.45 do not have that endpoint: the app says so
+  and changes nothing.
   On Scrob 2.41+, open Watch history from show and season menus or the
   history button on a list to search just that selection.
   From a regular episode, confirm **Mark watched through this episode** to

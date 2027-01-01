@@ -124,8 +124,12 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
             : description.text.trim(),
       };
       if (!isWatchlist) body['privacy_level'] = privacy;
-      await ScrobScope.of(context).patch('/lists/${widget.listId}', body);
-      _reload();
+      // Read before the await: the screen may be gone when the response
+      // lands, and the other screens still need the bumped revision.
+      final app = ScrobScope.read(context);
+      await app.patch('/lists/${widget.listId}', body);
+      app.bumpLists();
+      if (mounted) _reload();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -157,9 +161,13 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
         ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true || !mounted) return;
+    // Read before the await: the screen may be gone when the response lands,
+    // and the other screens still need the bumped revision.
+    final app = ScrobScope.read(context);
     try {
-      await ScrobScope.of(context).delete('/lists/${widget.listId}');
+      await app.delete('/lists/${widget.listId}');
+      app.bumpLists();
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
@@ -173,10 +181,13 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
   }
 
   Future<void> _removeItem(int itemId) async {
+    // Read before the await: the screen may be gone when the response lands,
+    // and the other screens still need the bumped revision.
+    final app = ScrobScope.read(context);
     try {
-      await ScrobScope.of(context)
-          .delete('/lists/${widget.listId}/items/$itemId');
-      _reload();
+      await app.delete('/lists/${widget.listId}/items/$itemId');
+      app.bumpLists();
+      if (mounted) _reload();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

@@ -98,6 +98,7 @@ class _ListsScreenState extends State<ListsScreen> {
         // Keep going; report the partial count.
       }
     }
+    if (deleted > 0) app.bumpLists();
     _reload();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -164,6 +165,7 @@ class _ListsScreenState extends State<ListsScreen> {
         if (!mounted) return;
         final job = asMap(await app.get('/lists/import/jobs/$jobId'));
         if (listImportFinished(job)) {
+          app.bumpLists();
           _reload();
           if (!mounted) return;
           ScaffoldMessenger.of(context)
@@ -251,9 +253,12 @@ class _ListsScreenState extends State<ListsScreen> {
       description.dispose();
       return;
     }
+    // Read before the await: the screen may be gone when the response lands,
+    // and a created list must still refresh the other screens.
+    final app = ScrobScope.read(context);
     try {
       final list = asMap(
-        await ScrobScope.of(context).post('/lists', {
+        await app.post('/lists', {
           'name': name.text.trim(),
           'description': description.text.trim().isEmpty
               ? null
@@ -261,9 +266,12 @@ class _ListsScreenState extends State<ListsScreen> {
           'privacy_level': privacy,
         }),
       );
-      _reload();
-      if (mounted && list.i('id') != null) {
-        pushScreen(context, ListDetailScreen(listId: list.i('id')!));
+      if (mounted) _reload();
+      if (list.i('id') != null) {
+        app.bumpLists();
+        if (mounted) {
+          pushScreen(context, ListDetailScreen(listId: list.i('id')!));
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -441,10 +449,15 @@ class _ListsScreenState extends State<ListsScreen> {
                                 ),
                               );
                               if (ok != true) return;
+                              if (!context.mounted) return;
+                              // Read before the await: the row may be gone
+                              // when the delete lands, and other screens
+                              // still need the bump.
+                              final app = ScrobScope.read(context);
                               try {
-                                await ScrobScope.of(context)
-                                    .delete('/lists/$id');
-                                _reload();
+                                await app.delete('/lists/$id');
+                                app.bumpLists();
+                                if (mounted) _reload();
                                 if (!mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(content: Text(tr("List deleted"))),

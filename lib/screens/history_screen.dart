@@ -3,16 +3,19 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart' hide Text;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/actions.dart';
 import '../core/allo_typography.dart';
 import '../core/app_state.dart';
 import '../core/app_time.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
+import '../core/history_events.dart';
 import '../core/history_scope.dart';
 import '../core/nav.dart';
 import '../core/theme.dart';
 import '../l10n/strings.dart';
 import '../widgets/common.dart';
+import '../widgets/past_time_picker.dart';
 import '../widgets/swipe_pages.dart';
 
 void openScopedHistory(BuildContext context, HistoryScope scope) {
@@ -188,9 +191,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
   void _reload() => _invalidateAll();
 
   Future<void> _deleteEvent(int id) async {
+    final app = ScrobScope.read(context);
     try {
-      await ScrobScope.of(context).delete('/history/event/$id');
-      _reload();
+      await app.delete('/history/event/$id');
+      app.bumpHistory();
+      if (mounted) _reload();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -207,30 +212,80 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Future<void> _deleteSelected() async {
     final ids = _selected.toList();
     if (ids.isEmpty) return;
-    final app = ScrobScope.of(context);
-    setState(() {
-      _selecting = false;
-      _selected.clear();
-    });
-    var deleted = 0;
-    for (final id in ids) {
-      try {
-        await app.delete('/history/event/$id');
-        deleted++;
-      } catch (_) {
-        // Keep deleting the rest; report the partial count below.
-      }
-    }
+    final ok = await confirmAction(
+      context,
+      title: tr("Delete {0} entries?", [ids.length]),
+      message: tr("This cannot be undone."),
+      confirmLabel: 'Delete',
+    );
+    if (!ok || !mounted) return;
+    final app = ScrobScope.read(context);
+    final result = await deleteHistoryEvents(app, ids);
     if (!mounted) return;
+    if (result.deleted > 0) app.bumpHistory();
+    setState(() {
+      if (result.failed.isEmpty) {
+        _selecting = false;
+        _selected.clear();
+      } else {
+        // Keep the entries that could not be deleted selected so the user
+        // can retry just those.
+        _selected
+          ..clear()
+          ..addAll(result.failed);
+      }
+    });
     _reload();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          deleted == ids.length
-              ? tr("Deleted {0} entries", [deleted])
-              : tr("Deleted {0} of {1} entries", [deleted, ids.length]),
+          result.failed.isEmpty
+              ? tr("Deleted {0} entries", [result.deleted])
+              : tr("Deleted {0} of {1} entries", [
+                  result.deleted,
+                  result.total,
+                ]),
         ),
       ),
+    );
+  }
+
+  /// Moves the selected entries to one new date and time, chosen with the
+  /// app's usual date/time pickers. Only servers from Scrob 2.45 have the
+  /// bulk redate endpoint; older ones change nothing and say so.
+  Future<void> _changeSelectedDate() async {
+    final ids = _selected.toList();
+    if (ids.isEmpty) return;
+    final when = await pickPastDateTime(context);
+    if (!mounted || when == null) return;
+    final app = ScrobScope.read(context);
+    final result = await redateHistoryEvents(app, ids, when);
+    if (!mounted) return;
+    if (result.unsupported) {
+      showSnack(context, tr("Changing dates needs Scrob 2.45 or later."));
+      return;
+    }
+    if (result.updated > 0) app.bumpHistory();
+    setState(() {
+      if (result.failed.isEmpty) {
+        _selecting = false;
+        _selected.clear();
+      } else {
+        // Keep the entries that could not be moved selected for a retry.
+        _selected
+          ..clear()
+          ..addAll(result.failed);
+      }
+    });
+    _reload();
+    showSnack(
+      context,
+      result.failed.isEmpty
+          ? tr("Changed the date of {0} entries", [result.updated])
+          : tr("Changed the date of {0} of {1} entries", [
+              result.updated,
+              result.total,
+            ]),
     );
   }
 
@@ -272,6 +327,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         final tmdb = media.i('tmdb_id');
         if (tmdb != null) app.noteMovieWatched(tmdb, false);
       }
+      app.bumpHistory();
       _reload();
     } catch (e) {
       if (mounted) {
@@ -340,6 +396,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 children: [
                   Text(tr("{0} selected", [_selected.length])),
                   const Spacer(),
+                  TextButton(
+                    onPressed: _selected.isEmpty ? null : _changeSelectedDate,
+                    child: Text(tr("Change date")),
+                  ),
                   TextButton(
                     onPressed: _selected.isEmpty ? null : _deleteSelected,
                     child: Text(tr("Delete")),

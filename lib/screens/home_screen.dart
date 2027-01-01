@@ -684,6 +684,24 @@ class _HomeScreenState extends State<HomeScreen> {
                     onRetry: app.flushWatchQueue,
                     onDetails: () => showWatchSyncSheet(context),
                   ),
+                if (app.rejectedWatches.isNotEmpty)
+                  RejectedWatchNotice(
+                    message:
+                        AppState.watchRejectedMessage(
+                          app.rejectedWatches.length,
+                        ) ??
+                        '',
+                    onDismiss: app.dismissRejectedWatches,
+                    onRetry: () {
+                      final requeued = app.retryRejectedWatches();
+                      if (requeued > 0 && mounted) {
+                        showSnack(
+                          context,
+                          tr("{0} watched item(s) queued again", [requeued]),
+                        );
+                      }
+                    },
+                  ),
                 Expanded(
                   child: SwipePages(
                     index: _tab == 'shows' ? 0 : 1,
@@ -980,6 +998,60 @@ class _SyncErrorBanner extends StatelessWidget {
             ),
           ),
           TextButton(onPressed: onRetry, child: Text(tr("Retry"))),
+        ],
+      ),
+    );
+  }
+}
+
+/// One dismissible notice when the server permanently rejected queued
+/// watches. The rejected items are already dropped from the queue; the user
+/// is told once, can queue them again (for example after fixing the title on
+/// another server), or dismiss the notice.
+@visibleForTesting
+class RejectedWatchNotice extends StatelessWidget {
+  const RejectedWatchNotice({
+    super.key,
+    required this.message,
+    required this.onDismiss,
+    this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onDismiss;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    Localizations.localeOf(context);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+      decoration: BoxDecoration(
+        color: kDanger.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: kDanger.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline_rounded, size: 18, color: kDanger),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, color: kBody),
+            ),
+          ),
+          if (onRetry != null)
+            TextButton(onPressed: onRetry, child: Text(tr("Retry"))),
+          IconButton(
+            tooltip: tr("Dismiss"),
+            iconSize: 18,
+            onPressed: onDismiss,
+            icon: const Icon(Icons.close_rounded),
+          ),
         ],
       ),
     );

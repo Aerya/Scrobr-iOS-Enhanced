@@ -11,16 +11,16 @@ by source inspection.
 | Web area | Android |
 | --- | --- |
 | `/login`, `/register`, `/forgot-password` | First-run server URL verification, password login with localized show/hide controls and visible checkbox feedback, TOTP/backup-code challenge, registration, reset email; `AutofillGroup` hints |
-| `/` dashboard | Swipeable Shows/Movies Home, Next Up with optimistic next-episode advancement, watch queue, per-tab sorting, custom shortcuts, optional Dashboard with synced section order and visibility and Next Up hero actions |
+| `/` dashboard | Swipeable Shows/Movies Home, Next Up with optimistic next-episode advancement, watch queue (permanent rejections dropped one at a time with a single notice), per-tab sorting, custom shortcuts, optional Dashboard with synced section order and visibility and Next Up hero actions |
 | `/discover`, `/movies`, `/shows` | Progressive Discover rows with cached first pages and native Explore with Popular/Top Rated/Trending plus per-page grid/list preferences, genre, year, rating, watch, list and my-rating filters |
 | `/search` | Movies, shows, people |
 | `/trending/movies`, `/trending/shows` | Native browse pages |
 | Grouped episodes | Screen reader actions to expand and collapse history groups |
 | Media cards | Screen reader support for navigation, selection, ratings, watched status and available actions. Mark watched has a 48 × 48 logical pixel tap target. |
-| `/history`, `/continue-watching` | Native with filters, manual scrobble, delete, session clear |
+| `/history`, `/continue-watching` | Native with filters, manual scrobble, delete (single and bulk with confirmation), bulk change date on Scrob 2.45+, session clear |
 | `/next-up` | Native, hidden Next Up toggle and synced grid/list preference |
 | `/calendar` | Native day range, provider-specific episode reminders, Unicode title matching |
-| `/lists`, `/list/{id}` | Native CRUD, add/remove toggle, reorder, privacy, per-list sorting |
+| `/lists`, `/list/{id}` | Native CRUD, add/remove toggle, reorder, privacy, per-list sorting; edits bump the list revision other screens refresh on |
 | `/profile`, `/profile/{id}` | Native stats, follow, avatar upload/removal, top-rated/recent “see all”, language/genre profile fields |
 | `/stats` | Native watch time, activity, ratings, weekdays, genres |
 | `/progress`, `/dropped` | Native |
