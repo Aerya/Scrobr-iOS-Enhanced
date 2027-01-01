@@ -64,6 +64,15 @@ android {
         }
     }
 
+    // Keep JVM unit test failures readable in CI: the failed test's name
+    // and full exception (the default output only shows the assertion line).
+    testOptions {
+        unitTests.all {
+            it.testLogging.events("failed", "standardOut", "standardError")
+            it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        }
+    }
+
     lint {
         // AGP's lint crashes while parsing url_launcher's Java sources on this
         // toolchain; keep packaging working until the detector issue is fixed.

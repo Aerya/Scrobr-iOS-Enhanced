@@ -19,6 +19,11 @@ import androidx.core.content.ContextCompat
 object CalendarNotifier {
     const val CHANNEL_ID = "scrobr_calendar_releases"
     private const val OPEN_ACTION = "com.dw.scrobr.CALENDAR_RELEASE_OPEN"
+    const val EXTRA_MEDIA_TYPE = "media_type"
+    const val EXTRA_TMDB_ID = "tmdb_id"
+    const val EXTRA_SHOW_TMDB_ID = "show_tmdb_id"
+    const val EXTRA_SEASON_NUMBER = "season_number"
+    const val EXTRA_EPISODE_NUMBER = "episode_number"
 
     fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -94,12 +99,14 @@ object CalendarNotifier {
                 Intent.FLAG_ACTIVITY_CLEAR_TOP or
                 Intent.FLAG_ACTIVITY_SINGLE_TOP
             action = OPEN_ACTION
+            // The entry key is only for diagnostics; the tap is driven by
+            // the numeric ids below.
             putExtra(CalendarNotificationScheduler.EXTRA_KEY, entry.key)
-            putExtra("media_type", entry.mediaType)
-            putExtra("tmdb_id", entry.tmdbId)
-            putExtra("show_tmdb_id", entry.showTmdbId)
-            putExtra("season_number", entry.seasonNumber)
-            putExtra("episode_number", entry.episodeNumber)
+            putExtra(EXTRA_MEDIA_TYPE, entry.mediaType)
+            putExtra(EXTRA_TMDB_ID, entry.tmdbId)
+            putExtra(EXTRA_SHOW_TMDB_ID, entry.showTmdbId)
+            putExtra(EXTRA_SEASON_NUMBER, entry.seasonNumber)
+            putExtra(EXTRA_EPISODE_NUMBER, entry.episodeNumber)
         }
         val pending = PendingIntent.getActivity(
             context,

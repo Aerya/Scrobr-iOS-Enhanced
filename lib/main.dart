@@ -1,11 +1,16 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'core/app_state.dart';
 import 'core/deep_links.dart';
 import 'core/routes.dart';
+import 'core/shared_exports.dart';
 import 'core/theme.dart';
 import 'l10n/strings.dart';
 import 'screens/login_screen.dart';
@@ -23,7 +28,26 @@ Future<void> main() async {
   final state = AppState();
   await state.init();
   await initializeDateFormatting();
+  unawaited(_cleanSharedExportsOnStart());
   runApp(ScrobApp(state: state));
+}
+
+/// Removes export and backup copies left in the temp folder by earlier
+/// runs of the app. The newest copy is kept: a share target chosen just
+/// before the app was closed may still be opening it. Called from [main];
+/// exported for the tests.
+@visibleForTesting
+Future<void> cleanSharedExports(Directory dir) async {
+  final newest = await SharedExports.newestShareableCopy(dir);
+  await SharedExports.cleanStale(dir, protect: <String>{?newest});
+}
+
+Future<void> _cleanSharedExportsOnStart() async {
+  try {
+    await cleanSharedExports(await getTemporaryDirectory());
+  } catch (_) {
+    // Housekeeping only; never block or fail the app start.
+  }
 }
 
 class ScrobApp extends StatefulWidget {
@@ -52,10 +76,27 @@ class _ScrobAppState extends State<ScrobApp> with WidgetsBindingObserver {
     _languageKey = widget.state.languageCode;
     WidgetsBinding.instance.addObserver(this);
     widget.state.addListener(_onStateChanged);
-    DeepLinks.listen(_handleLink);
+    DeepLinks.listen(
+      isLoggedIn: () => widget.state.isLoggedIn,
+      onLink: _handleLink,
+      onNotification: _handleNotification,
+      onNotificationHandled: DeepLinks.consumeLaunch,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final initial = await DeepLinks.initial();
-      if (initial != null) _handleLink(initial);
+      final initial = await DeepLinks.initialTarget();
+      // The native side answers with a map for a release-notification tap and
+      // with the launching URL for a VIEW intent.
+      final notification = parseReleaseNotification(initial);
+      if (notification != null) {
+        // The launch intent has been read; consume it so reopening the app
+        // from Recents or a rotation does not open the page again.
+        await DeepLinks.consumeLaunch();
+        if (mounted && widget.state.isLoggedIn) {
+          _handleNotification(notification);
+        }
+      } else if (initial is String) {
+        if (mounted) _handleLink(initial);
+      }
     });
   }
 
@@ -73,6 +114,25 @@ class _ScrobAppState extends State<ScrobApp> with WidgetsBindingObserver {
     navigator.push(
       target.isShow ? showRoute(target.tmdbId) : movieRoute(target.tmdbId),
     );
+  }
+
+  void _handleNotification(ReleaseNotification target) {
+    if (!mounted) return;
+    _pendingLink = null;
+    final route = _notificationRoute(target);
+    if (route == null) return;
+    final navigator = _navigatorKey.currentState;
+    if (navigator == null) return;
+    navigator.push(route);
+  }
+
+  Route<void>? _notificationRoute(ReleaseNotification target) {
+    if (target.isMovie) return movieRoute(target.tmdbId);
+    final show = target.showTmdbId;
+    final season = target.seasonNumber;
+    final episode = target.episodeNumber;
+    if (show == null || season == null || episode == null) return null;
+    return episodeRoute(show, seasonNumber: season, episodeNumber: episode);
   }
 
   @override

@@ -186,7 +186,40 @@ exclusions.
   `flutter test`, plus the Android build and the Kotlin JVM unit tests under
   `android/app/src/test`, on pull requests and pushes to `main`
   (`.github/workflows/ci.yml`).
+- Data exports (`scrob-export-*.zip`) and admin database backups
+  (`scrob_backup_*.bak`) handed to Android's share sheet live in the app's
+  temporary folder only briefly: a failed share deletes its copy, and copies
+  left by earlier runs are deleted at the next export or app start. The newest
+  copy is kept until then because Android does not say when the chosen target
+  has finished reading it; no other file in the temporary folder is deleted.
 - Calendar-release notifications are native (`android/app/src/main/kotlin`).
+  Tapping one opens the released episode's or movie's page, including from a
+  cold start; only the notification's numeric ids are used (never a URL or a
+  route), and a signed-out app stays on the sign-in screen.
+  **Mark watched** sends the mark straight away. When the server cannot be
+  reached (no network, timeout, 5xx, 429, 404 or another non-final status) the
+  mark is retried by a unique WorkManager job that waits for a network and
+  backs off, sending the original tap time as `watched_at` (the Scrob
+  `POST /history` field), up to 8 attempts in all; the job stores the account
+  identity, never a credential, and is dropped instead of running for another
+  account or after signing out. A 400, 401, 403 or 422 answer, the last failed
+  attempt, or a release whose notification has no usable ids, posts a short
+  "Not marked watched" notification instead of retrying (test notifications
+  stay quiet). A 409 answer means the play is already recorded and counts as
+  done.
+- Backup files are written to a temporary `...bak.part` name, checked against the
+  downloaded byte count and the stream's close, and only then renamed to
+  `scrobr-backup-<server>-<hash>-<date>.bak`, where `<server>` is the
+  lowercased host (with `-p<port>` for an unusual port) and `<hash>` is the
+  first 8 hex digits of SHA-256 over the normalised server address, so two
+  servers that share a host prefix or a host with different paths never share
+  a name. A failed or interrupted write deletes only its temporary file. If
+  the folder's document provider cannot rename, the backup is copied under
+  the final name, the copy is length-checked and the temporary file is
+  deleted. Old backups are pruned only after a successful backup and only for
+  that full server tag; files named by older versions
+  (`scrobr-backup-<date>.bak`), another server's, another app's or anything
+  else in the folder are never deleted.
   TVmaze is contacted only while the experimental Asian-drama row is on (off by
   default) or while exact episode air times are on (on by default) together
   with Calendar releases (off by default); the
