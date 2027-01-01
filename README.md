@@ -123,6 +123,10 @@ also depends on your Android permissions and Obtainium settings.
 - Watch history with date grouping, filters, per-entry delete and unwatch.
   History and list edits refresh the screens that depend on them (Home, Shelf,
   History), so the next visit shows the current state.
+  Select several entries to delete them at once after a confirmation that
+  states the count; they go in chunks of up to 1000, with an older server
+  falling back to per-entry deletes. Entries that could not be deleted stay
+  selected and the result reports both counts.
   On Scrob 2.41+, open Watch history from show and season menus or the
   history button on a list to search just that selection.
   From a regular episode, confirm **Mark watched through this episode** to

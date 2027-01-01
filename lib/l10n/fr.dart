@@ -1190,4 +1190,5 @@ const frenchMessages = <String, String>{
   "0123456789 ½ ¼ 1/2 → — ? ¿ & @": "0123456789 ½ ¼ 1/2 → — ? ¿ & @",
   "A queued watch was rejected by the server and removed.": "Un visionnage en attente a été refusé par le serveur et a été retiré de la file.",
   "{0} queued watches were rejected by the server and removed.": "{0} visionnages en attente ont été refusés par le serveur et ont été retirés de la file.",
+  "Delete {0} entries?": "Supprimer {0} entrées ?",
 };

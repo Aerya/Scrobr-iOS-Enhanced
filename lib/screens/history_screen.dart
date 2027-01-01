@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart' hide Text;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/actions.dart';
 import '../core/allo_typography.dart';
 import '../core/app_state.dart';
 import '../core/app_time.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
+import '../core/history_events.dart';
 import '../core/history_scope.dart';
 import '../core/nav.dart';
 import '../core/theme.dart';
@@ -209,29 +211,39 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Future<void> _deleteSelected() async {
     final ids = _selected.toList();
     if (ids.isEmpty) return;
-    final app = ScrobScope.of(context);
-    setState(() {
-      _selecting = false;
-      _selected.clear();
-    });
-    var deleted = 0;
-    for (final id in ids) {
-      try {
-        await app.delete('/history/event/$id');
-        deleted++;
-      } catch (_) {
-        // Keep deleting the rest; report the partial count below.
-      }
-    }
+    final ok = await confirmAction(
+      context,
+      title: tr("Delete {0} entries?", [ids.length]),
+      message: tr("This cannot be undone."),
+      confirmLabel: 'Delete',
+    );
+    if (!ok || !mounted) return;
+    final app = ScrobScope.read(context);
+    final result = await deleteHistoryEvents(app, ids);
     if (!mounted) return;
-    if (deleted > 0) app.bumpHistory();
+    if (result.deleted > 0) app.bumpHistory();
+    setState(() {
+      if (result.failed.isEmpty) {
+        _selecting = false;
+        _selected.clear();
+      } else {
+        // Keep the entries that could not be deleted selected so the user
+        // can retry just those.
+        _selected
+          ..clear()
+          ..addAll(result.failed);
+      }
+    });
     _reload();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          deleted == ids.length
-              ? tr("Deleted {0} entries", [deleted])
-              : tr("Deleted {0} of {1} entries", [deleted, ids.length]),
+          result.failed.isEmpty
+              ? tr("Deleted {0} entries", [result.deleted])
+              : tr("Deleted {0} of {1} entries", [
+                  result.deleted,
+                  result.total,
+                ]),
         ),
       ),
     );
