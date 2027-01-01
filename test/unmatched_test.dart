@@ -5,6 +5,10 @@ import 'package:scrobr/screens/connections_screen.dart';
 
 class _ConnectionsState extends AppState {
   final puts = <Object?>[];
+  final patches = <Object?>[];
+  List<Map<String, dynamic>> connections = [
+    {'id': 5, 'type': 'jellyfin', 'name': 'Home', 'url': 'https://jf.example'},
+  ];
 
   @override
   Future<dynamic> get(
@@ -13,14 +17,7 @@ class _ConnectionsState extends AppState {
     Duration? cacheTtl,
   ]) async {
     if (path == '/auth/connections') {
-      return [
-        {
-          'id': 5,
-          'type': 'jellyfin',
-          'name': 'Home',
-          'url': 'https://jf.example',
-        },
-      ];
+      return connections;
     }
     if (path == '/sync/connection/5/libraries') {
       return {
@@ -53,6 +50,16 @@ class _ConnectionsState extends AppState {
     puts.add(body);
     return {};
   }
+
+  @override
+  Future<dynamic> patch(
+    String path, [
+    Object? body,
+    Map<String, dynamic>? query,
+  ]) async {
+    patches.add([path, body]);
+    return {};
+  }
 }
 
 class _SelectedLibraryState extends _ConnectionsState {
@@ -78,7 +85,7 @@ void main() {
   test(
     'only supported connections advertising the flag can change unmatched sync',
     () {
-      for (final type in ['plex', 'jellyfin', 'emby']) {
+      for (final type in ['plex', 'jellyfin', 'emby', 'silo']) {
         expect(canIgnoreUnmatched({'type': type}), isFalse);
         for (final flag in [false, true]) {
           expect(
@@ -97,6 +104,17 @@ void main() {
       );
     },
   );
+
+  test('connection types have readable display labels', () {
+    expect(connectionTypeLabel({'type': 'silo'}), 'Silo');
+    expect(connectionTypeLabel({'type': 'plex'}), 'Plex');
+    expect(connectionTypeLabel({'type': 'jellyfin'}), 'Jellyfin');
+    expect(connectionTypeLabel({'type': 'emby'}), 'Emby');
+    expect(connectionTypeLabel({'type': 'nuvio'}), 'Nuvio');
+    expect(connectionTypeLabel({'type': 'stremio'}), 'Stremio');
+    expect(connectionTypeLabel({'type': 'arvio'}), 'Arvio');
+    expect(connectionTypeLabel({'type': 'future'}), 'Future');
+  });
 
   test('saving a library selection sends the field the server reads', () {
     expect(librarySelectionBody({'type': 'plex'}, {'1', '4'}), {
@@ -177,5 +195,54 @@ void main() {
         'library_ids': ['lib-a'],
       },
     ]);
+  });
+
+  testWidgets('connections show readable labels and Silo can skip unmatched', (
+    tester,
+  ) async {
+    final state = _ConnectionsState()
+      ..server = 'https://scrob.example'
+      ..connections = [
+        {
+          'id': 6,
+          'type': 'silo',
+          'name': 'Home Silo',
+          'url': 'https://silo.example',
+          'ignore_unmatched': false,
+        },
+      ];
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ScrobScope(notifier: state, child: const ConnectionsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Silo · '), findsOneWidget);
+    expect(find.textContaining('silo · '), findsNothing);
+    final toggle = find.text('Skip unmatched titles');
+    expect(toggle, findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(state.patches, [
+      ['/auth/connections/6', {'ignore_unmatched': true}],
+    ]);
+  });
+
+  testWidgets('empty connections name Silo and keep linking web-only', (
+    tester,
+  ) async {
+    final state = _ConnectionsState()
+      ..server = 'https://scrob.example'
+      ..connections = [];
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ScrobScope(notifier: state, child: const ConnectionsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Silo on the Scrob web UI'), findsOneWidget);
+    expect(find.text('Open web connections'), findsOneWidget);
   });
 }

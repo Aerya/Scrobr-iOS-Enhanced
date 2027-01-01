@@ -42,14 +42,14 @@ by source inspection.
 | Explore and Home | Dropped-title filters, section order and visibility, Next Up actions and grid/list preferences | Requires account settings from Scrob 2.41+ |
 | Movie and episode plays | One-click watched preference, play dates, rewatches and custom timestamps | Servers without this preference retain direct watch toggles |
 | Spoilers | Configure unwatched episode titles, summaries, stills, ratings, runtime and comments in Settings. Reveal on the episode page. | The controls appear when the account exposes spoiler preferences. Android system notifications remain separate. |
-| Connections | Device approvals and optional skipping of unmatched titles on Plex, Jellyfin and Emby | Link new connections |
+| Connections | Device approvals, Silo connections on Scrob 2.45+ (library selection, skipping unmatched titles) and optional skipping of unmatched titles on Plex, Jellyfin, Emby and Silo | Link new connections |
 
 ## Deliberate exclusions (per product direction)
 
 - OIDC/SSO and OIDC identities.
 - In-app video playback.
-- Provider/account linking: opens the web UI; the app manages existing
-  connections only.
+- Provider/account linking (including Silo): opens the web UI; the app manages
+  existing connections only.
 - External rating sources (IMDb, Rotten Tomatoes, Metacritic, Letterboxd,
   Trakt): the app shows TMDB and your own ratings only.
 - TVDB-only titles without a TMDB id open the matching web detail page.

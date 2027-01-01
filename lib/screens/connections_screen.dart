@@ -11,7 +11,29 @@ import '../widgets/common.dart';
 
 bool canIgnoreUnmatched(Map<String, dynamic> connection) =>
     connection['ignore_unmatched'] is bool &&
-    const {'jellyfin', 'emby', 'plex'}.contains(connection['type']);
+    const {'jellyfin', 'emby', 'plex', 'silo'}.contains(connection['type']);
+
+/// Readable provider name for a connection type.
+String connectionTypeLabel(Map<String, dynamic> connection) {
+  switch (connection.s('type')) {
+    case 'plex':
+      return 'Plex';
+    case 'jellyfin':
+      return 'Jellyfin';
+    case 'emby':
+      return 'Emby';
+    case 'silo':
+      return 'Silo';
+    case 'nuvio':
+      return 'Nuvio';
+    case 'stremio':
+      return 'Stremio';
+    case 'arvio':
+      return 'Arvio';
+  }
+  final raw = connection.s('type') ?? '';
+  return raw.isEmpty ? raw : raw[0].toUpperCase() + raw.substring(1);
+}
 
 /// Server-side key that identifies a library row returned by
 /// `/sync/connection/{id}/libraries`.
@@ -383,7 +405,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
                 EmptyState(
                   title: tr("No media servers connected"),
                   body: tr(
-                    "Link Jellyfin, Emby, Plex, Nuvio, Stremio or Arvio on the Scrob web UI.",
+                    "Link Jellyfin, Emby, Plex, Nuvio, Stremio, Arvio or Silo on the Scrob web UI.",
                   ),
                   icon: Icons.dns_outlined,
                 ),
@@ -426,7 +448,8 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
                                 ),
                               ),
                               Text(
-                                '${connection.s('type')} · ${connection.s('url')}',
+                                '${connectionTypeLabel(connection)}'
+                                ' · ${connection.s('url')}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(

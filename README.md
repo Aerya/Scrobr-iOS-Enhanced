@@ -126,7 +126,7 @@ also depends on your Android permissions and Obtainium settings.
 - Calendar, progress, dropped, existing connection management (toggles,
   schedules, push/sync controls) and About.
 - In Connections, **Skip unmatched titles** leaves titles without a TMDB
-  match out of sync when Plex, Jellyfin or Emby offers the option.
+  match out of sync when Plex, Jellyfin, Emby or Silo offers the option.
 - Settings: preferences, API-key regeneration, password/email/2FA, connected
   apps with inline errors and retry for failed revocations, native ZIP data export/import, manage-on-web links for
   providers/integrations and an admin panel for settings, users, requests,
@@ -233,8 +233,9 @@ API keys can read/write data endpoints, but account, comments, connections and
 opens the password-only screens when you sign in normally.
 
 Deliberately out of scope: OIDC/SSO login and in-app video playback. Provider
-linking (Jellyfin/Plex/Emby/Nuvio/Stremio/ARVIO and the cloud trackers) is done
-in the Scrob web UI; the app opens that page and manages existing connections.
+linking (Jellyfin/Plex/Emby/Silo/Nuvio/Stremio/ARVIO and the cloud trackers,
+with Silo support requiring Scrob 2.45+) is done in the Scrob web UI; the app
+opens that page and manages existing connections.
 
 
 ## Fonts

@@ -507,6 +507,7 @@ const frenchMessages = <String, String>{
   "Libraries": "Bibliothèques",
   "Library": "Bibliothèque",
   "Link Jellyfin, Emby, Plex, Nuvio, Stremio or Arvio on the Scrob web UI.": "Associez Jellyfin, Emby, Plex, Nuvio, Stremio ou Arvio depuis l’interface web de Scrob.",
+  "Link Jellyfin, Emby, Plex, Nuvio, Stremio, Arvio or Silo on the Scrob web UI.": "Associez Jellyfin, Emby, Plex, Nuvio, Stremio, Arvio ou Silo depuis l’interface web de Scrob.",
   "List": "Liste",
   "List ID or URL": "Identifiant ou URL de la liste",
   "List deleted": "Liste supprimée",
