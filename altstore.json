@@ -16,6 +16,16 @@
       "versions": [
         {
           "version": "1.13.9",
+          "buildVersion": "53",
+          "date": "2027-01-01T14:47:25.523940+00:00",
+          "downloadURL": "https://github.com/Aerya/Scrobr-iOS-Enhanced/releases/download/ios-v1.13.9-build.53/Scrobr.ipa",
+          "localizedDescription": "Scrobr iOS 1.13.9 (build 53). Listes de souhaits, disponibilités et demandes SeerrNG par profil. Choix des saisons. SeerrCatalog reste disponible via Scrob.",
+          "size": 11287156,
+          "minOSVersion": "15.0",
+          "sha256": "348af5d80166349c5113fd8bb734ace5e8c4726aa79c9136c2a1145abe40767d"
+        },
+        {
+          "version": "1.13.9",
           "buildVersion": "52",
           "date": "2027-01-01T12:29:47.290312+00:00",
           "downloadURL": "https://github.com/Aerya/Scrobr-iOS-Enhanced/releases/download/ios-v1.13.9-build.52/Scrobr.ipa",
