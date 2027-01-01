@@ -135,7 +135,13 @@ class AppState extends ChangeNotifier {
     if (s.endsWith('/api/proxy')) {
       s = s.substring(0, s.length - '/api/proxy'.length);
     }
-    return s;
+    // Uri lowercases the scheme and host itself (so per-server prefs keys and
+    // equality checks do not depend on how the address was typed) and keeps
+    // the port, path, query and fragment as written. Values that do not parse
+    // are returned unchanged.
+    final uri = Uri.tryParse(s);
+    if (uri == null || uri.scheme.isEmpty || uri.host.isEmpty) return s;
+    return uri.toString();
   }
 
   Future<void> init() async {
@@ -147,7 +153,8 @@ class AppState extends ChangeNotifier {
       languageCode,
       WidgetsBinding.instance.platformDispatcher.locale.languageCode,
     );
-    server = normalizeOrigin(_prefs.getString(_kServer) ?? '');
+    final storedServer = _prefs.getString(_kServer) ?? '';
+    server = normalizeOrigin(storedServer);
     showLibraryTab = _prefs.getBool(_kShowLibrary) ?? false;
     calendarNotifications = _prefs.getBool(_kCalendarNotifications) ?? false;
     calendarNotificationMinutes =
@@ -176,6 +183,21 @@ class AppState extends ChangeNotifier {
     token ??= _prefs.getString(_kToken);
     apiKey ??= _prefs.getString(_kApiKey);
     _accounts = SavedAccount.decode(_prefs.getString(accountsKey));
+    final legacyServers = <String>{};
+    if (storedServer.isNotEmpty && storedServer != server) {
+      legacyServers.add(storedServer);
+    }
+    for (final account in _accounts) {
+      if (normalizeOrigin(account.server) != account.server) {
+        legacyServers.add(account.server);
+      }
+    }
+    for (final legacy in legacyServers) {
+      await _migrateLegacyServerCase(
+        legacy,
+        writeServerPref: legacy == storedServer,
+      );
+    }
     await _migrateCredentialStorage();
     _hydrateCachedSession();
     await _migrateLegacyFollowingPrefs();
@@ -302,8 +324,172 @@ class AppState extends ChangeNotifier {
   String _accountTokenKey(String accountKey) => 'account_token:$accountKey';
   String _accountApiKeyKey(String accountKey) => 'account_api_key:$accountKey';
 
+  /// Older builds stored the server exactly as typed. Now that origins are
+  /// lowercased, a stored `https://Scrob.Example` would no longer match its
+  /// cached profile, queues and saved accounts. Move every per-server row
+  /// (and each account with its SecureStore entries) to the normalized
+  /// origin. Replacements are written before the old rows are removed; an
+  /// unreadable or unwritable keystore entry leaves that account, and the
+  /// stored server, for the next start instead of losing data.
+  Future<bool> _migrateLegacyServerCase(
+    String storedServer, {
+    required bool writeServerPref,
+  }) async {
+    final normalized = normalizeOrigin(storedServer);
+    if (storedServer.isEmpty ||
+        normalized.isEmpty ||
+        storedServer == normalized) {
+      return true;
+    }
+    var complete = true;
+    for (final prefix in [_kCachedMe, _kCachedSettings]) {
+      if (!await _movePref('$prefix$storedServer', '$prefix$normalized')) {
+        complete = false;
+      }
+    }
+    const serverPrefixes = [
+      _kWatchQueuePrefix,
+      _kFollowingListIdPrefix,
+      _kFollowingMirrorPrefix,
+      'scrobr_list_sort:',
+    ];
+    for (final key in _prefs.getKeys().toList()) {
+      final prefix = serverPrefixes.firstWhere(
+        (candidate) => key.startsWith('$candidate$storedServer|'),
+        orElse: () => '',
+      );
+      if (prefix.isEmpty) continue;
+      final oldPrefix = '$prefix$storedServer|';
+      final nextKey = '$prefix$normalized|${key.substring(oldPrefix.length)}';
+      if (!await _movePref(key, nextKey)) complete = false;
+    }
+    final rewritten = <SavedAccount>[];
+    final pendingDeletes = <String>[];
+    var accountsChanged = false;
+    for (final stored in _accounts) {
+      if (stored.server != storedServer) {
+        rewritten.add(stored);
+        continue;
+      }
+      if (stored.token != null || stored.apiKey != null) {
+        // Inline legacy secrets are handled by the credential migration;
+        // leave this row on the old server so that pass can run safely.
+        complete = false;
+        rewritten.add(stored);
+        continue;
+      }
+      final oldAccountId = stored.accountId;
+      final oldAccountKey = stored.key;
+      String? newAccountId;
+      if (oldAccountId != null && oldAccountId.startsWith('$storedServer|')) {
+        newAccountId =
+            '$normalized|${oldAccountId.substring(storedServer.length + 1)}';
+      } else {
+        newAccountId = oldAccountId;
+      }
+      final updated = SavedAccount(
+        server: normalized,
+        name: stored.name,
+        userId: stored.userId,
+        avatarUrl: stored.avatarUrl,
+        accountId: newAccountId,
+      );
+      final newAccountKey = updated.key;
+      if (oldAccountKey == newAccountKey) {
+        rewritten.add(updated);
+        continue;
+      }
+      final oldTokenKey = _accountTokenKey(oldAccountKey);
+      final oldApiKeyKey = _accountApiKeyKey(oldAccountKey);
+      final oldToken = await SecureStore.read(oldTokenKey);
+      final oldApiKey = await SecureStore.read(oldApiKeyKey);
+      if (oldToken == null && oldApiKey == null) {
+        // Unknown whether entries exist (absent or unreadable): do not orphan
+        // this account; retry on the next start.
+        complete = false;
+        rewritten.add(stored);
+        continue;
+      }
+      var wrote = true;
+      if (oldToken != null && oldToken.isNotEmpty) {
+        final keyName = _accountTokenKey(newAccountKey);
+        final existing = await SecureStore.read(keyName);
+        final keep = existing != null && existing.isNotEmpty
+            ? existing
+            : oldToken;
+        wrote = await SecureStore.write(keyName, keep) && wrote;
+      }
+      if (oldApiKey != null && oldApiKey.isNotEmpty) {
+        final keyName = _accountApiKeyKey(newAccountKey);
+        final existing = await SecureStore.read(keyName);
+        final keep = existing != null && existing.isNotEmpty
+            ? existing
+            : oldApiKey;
+        wrote = await SecureStore.write(keyName, keep) && wrote;
+      }
+      if (!wrote) {
+        complete = false;
+        rewritten.add(stored);
+        continue;
+      }
+      if (oldToken != null && oldToken.isNotEmpty) {
+        pendingDeletes.add(oldTokenKey);
+      }
+      if (oldApiKey != null && oldApiKey.isNotEmpty) {
+        pendingDeletes.add(oldApiKeyKey);
+      }
+      rewritten.add(updated);
+      accountsChanged = true;
+    }
+    if (accountsChanged) {
+      final wroteAccounts = await _prefs.setString(
+        accountsKey,
+        SavedAccount.encode(rewritten),
+      );
+      if (wroteAccounts) {
+        _accounts = rewritten;
+        for (final key in pendingDeletes) {
+          await SecureStore.delete(key);
+        }
+      } else {
+        complete = false;
+      }
+    }
+    if (!complete) return false;
+    if (!writeServerPref) return true;
+    final wroteServer = await _prefs.setString(_kServer, normalized);
+    if (wroteServer) server = normalized;
+    return wroteServer;
+  }
+
+  /// Writes [oldKey]'s value under [newKey] and only then removes [oldKey].
+  /// An existing value under [newKey] wins (an earlier partial run may hold
+  /// newer rows). Returns false when the replacement could not be written;
+  /// the old row is kept then.
+  Future<bool> _movePref(String oldKey, String newKey) async {
+    final value = _prefs.get(oldKey);
+    if (value == null) return true;
+    if (!_prefs.containsKey(newKey)) {
+      bool wrote = false;
+      if (value is String) {
+        wrote = await _prefs.setString(newKey, value);
+      } else if (value is int) {
+        wrote = await _prefs.setInt(newKey, value);
+      } else if (value is bool) {
+        wrote = await _prefs.setBool(newKey, value);
+      } else if (value is double) {
+        wrote = await _prefs.setDouble(newKey, value);
+      } else if (value is List<String>) {
+        wrote = await _prefs.setStringList(newKey, value);
+      }
+      if (!wrote) return false;
+    }
+    await _prefs.remove(oldKey);
+    return true;
+  }
+
   void _assertServerAllowed() {
-    if (server.startsWith('http://') && !isPrivateHttpHost(server)) {
+    if (isCleartextBlocked(server)) {
       throw ApiException(
         0,
         insecureServerHint(server) ?? tr("HTTPS is required for this server."),
@@ -522,6 +708,12 @@ class AppState extends ChangeNotifier {
   Future<void> setServer(String value) async {
     final next = normalizeOrigin(value);
     if (next.isEmpty || next == server) return;
+    if (isCleartextBlocked(next)) {
+      throw ApiException(
+        0,
+        insecureServerHint(next) ?? tr("HTTPS is required for this server."),
+      );
+    }
     await _clearCredentials(notify: false);
     server = next;
     await _prefs.setString(_kServer, next);
@@ -1109,7 +1301,7 @@ class AppState extends ChangeNotifier {
     if (origin.isEmpty) {
       throw ApiException(0, tr("Enter your server URL"));
     }
-    if (origin.startsWith('http://') && !isPrivateHttpHost(origin)) {
+    if (isCleartextBlocked(origin)) {
       throw ApiException(
         0,
         insecureServerHint(origin) ?? tr("HTTPS is required for this server."),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart' hide Text;
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../core/allo_typography.dart';
+import '../core/server_security.dart';
 import '../core/theme.dart';
 import '../l10n/strings.dart';
 
@@ -84,7 +85,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
       return (server: null, apiKey: null);
     }
   }
-  if (text.startsWith('http://') || text.startsWith('https://')) {
+  if (serverScheme(text) == 'http' || serverScheme(text) == 'https') {
     return (server: text, apiKey: null);
   }
   if (text.length >= 16 && !text.contains(' ')) {
