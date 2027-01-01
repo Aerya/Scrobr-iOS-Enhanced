@@ -9,6 +9,7 @@ import '../core/episode_spoilers.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
 import '../core/nav.dart';
+import '../core/next_up_label.dart';
 import '../core/theme.dart';
 import '../l10n/strings.dart';
 
