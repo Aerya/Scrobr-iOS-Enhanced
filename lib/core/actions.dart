@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/strings.dart';
 import 'allo_typography.dart';
 import 'app_state.dart';
+import 'collect_date.dart';
 import 'format.dart';
 import 'friendly_error.dart';
 import 'season_collect.dart';
@@ -431,7 +432,13 @@ Future<bool> toggleCollect(
           'tmdb_id': media.i('tmdb_id'),
         });
       } else {
-        await app.post('/media/collect-show', {'tmdb_id': media.i('tmdb_id')});
+        final pick = await pickCollectedOn(context);
+        if (pick is CollectedCancelled) return false;
+        if (!context.mounted) return false;
+        await app.post('/media/collect-show', {
+          'tmdb_id': media.i('tmdb_id'),
+          'collected_at': ?collectedAtValue(pick),
+        });
       }
       // The calendar's candidate list is collection-driven; force a recompute
       // so a newly collected show appears without waiting for the daily cache.
@@ -451,9 +458,13 @@ Future<bool> toggleCollect(
       });
       showSnack(context, tr("Removed from library"));
     } else {
+      final pick = await pickCollectedOn(context);
+      if (pick is CollectedCancelled) return false;
+      if (!context.mounted) return false;
       await app.post('/media/collect', {
         'tmdb_id': media.i('tmdb_id'),
         'media_type': type,
+        'collected_at': ?collectedAtValue(pick),
       });
       showSnack(context, tr("Added to library"));
     }

@@ -41,6 +41,7 @@ by source inspection.
 | Mark watched through an episode | Confirms the cutoff and uses individual episode writes, including on older servers | Regular seasons only. Episodes without confirmed air dates are skipped |
 | Explore and Home | Dropped-title filters, section order and visibility, Next Up actions and grid/list preferences | Requires account settings from Scrob 2.41+ |
 | Movie and episode plays | One-click watched preference, play dates, rewatches and custom timestamps | Servers without this preference retain direct watch toggles |
+| Collection | Adding a movie or show opens a "Collected on" sheet with "Today" (no `collected_at`; the server uses now) and "Pick a date"; a picked day is sent as local noon expressed in UTC on `POST /media/collect` and `/media/collect-show`, and picking today behaves like Today. Dismissing the sheet or cancelling the picker sends nothing | Removing from the library sends no date |
 | Spoilers | Configure unwatched episode titles, summaries, stills, ratings, runtime and comments in Settings. Reveal on the episode page. | The controls appear when the account exposes spoiler preferences. Android system notifications remain separate. |
 | Connections | Device approvals, Silo connections on Scrob 2.45+ (library selection, skipping unmatched titles) and optional skipping of unmatched titles on Plex, Jellyfin, Emby and Silo | Link new connections |
 
