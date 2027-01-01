@@ -209,10 +209,7 @@ class _StudioHeader extends StatelessWidget {
                   ),
                 ),
                 if (header.s('origin_country') != null)
-                  Text(
-                    header.s('origin_country')!,
-                    style: const TextStyle(fontSize: 11, color: kMuted),
-                  ),
+                  Text(header.s('origin_country')!, style: kSecondaryText),
                 if (header.s('homepage') != null)
                   TextButton(
                     style: TextButton.styleFrom(
@@ -224,7 +221,7 @@ class _StudioHeader extends StatelessWidget {
                       Uri.parse(header.s('homepage')!),
                       mode: LaunchMode.externalApplication,
                     ),
-                    child: Text(tr("Homepage"), style: TextStyle(fontSize: 11)),
+                    child: Text(tr("Homepage"), style: kInfoText),
                   ),
               ],
             ),

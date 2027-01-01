@@ -629,10 +629,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                 runSpacing: 2,
                 children: _saved.map((saved) {
                   return InputChip(
-                    label: Text(
-                      saved.s('name') ?? '',
-                      style: const TextStyle(fontSize: 11),
-                    ),
+                    label: Text(saved.s('name') ?? '', style: kInfoText),
                     onPressed: () {
                       final next = _valueFromParams(asMap(saved['params']));
                       setState(() {
@@ -654,10 +651,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               child: TextButton.icon(
                 onPressed: _saveCurrent,
                 icon: const Icon(Icons.bookmark_add_outlined, size: 16),
-                label: Text(
-                  tr("Save current filters"),
-                  style: TextStyle(fontSize: 11),
-                ),
+                label: Text(tr("Save current filters"), style: kInfoText),
               ),
             ),
             const SizedBox(height: 8),
@@ -774,7 +768,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               children: _genres
                   .map(
                     (g) => FilterChip(
-                      label: Text(tr(g), style: const TextStyle(fontSize: 11)),
+                      label: Text(tr(g), style: kInfoText),
                       selected: _value.genres.contains(g),
                       onSelected: (on) {
                         final next = {..._value.genres};

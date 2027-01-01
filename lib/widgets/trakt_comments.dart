@@ -103,10 +103,7 @@ class _TraktCommentsSectionState extends State<TraktCommentsSection> {
                         Uri.parse(traktUrl),
                         mode: LaunchMode.externalApplication,
                       ),
-                      child: Text(
-                        tr("View on Trakt"),
-                        style: TextStyle(fontSize: 10),
-                      ),
+                      child: Text(tr("View on Trakt"), style: kInfoText),
                     ),
                 ],
               ),
@@ -132,8 +129,7 @@ class _TraktCommentsSectionState extends State<TraktCommentsSection> {
                             backgroundColor: kCard,
                             child: Text(
                               initials(user.s('name') ?? user.s('username')),
-                              style: const TextStyle(
-                                fontSize: 11,
+                              style: kInfoText.copyWith(
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
@@ -144,8 +140,7 @@ class _TraktCommentsSectionState extends State<TraktCommentsSection> {
                               user.s('name') ??
                                   user.s('username') ??
                                   tr("Trakt user"),
-                              style: const TextStyle(
-                                fontSize: 11,
+                              style: kInfoText.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -154,7 +149,7 @@ class _TraktCommentsSectionState extends State<TraktCommentsSection> {
                           const SizedBox(width: 4),
                           Text(
                             fmtDate(comment.s('created_at')),
-                            style: const TextStyle(fontSize: 9, color: kMuted),
+                            style: kSecondaryText,
                           ),
                         ],
                       ),
@@ -164,7 +159,7 @@ class _TraktCommentsSectionState extends State<TraktCommentsSection> {
                           onPressed: () => setState(() => _revealed.add(id)),
                           child: Text(
                             tr("Spoiler — tap to reveal"),
-                            style: TextStyle(fontSize: 11),
+                            style: kInfoText,
                           ),
                         )
                       else
@@ -181,7 +176,7 @@ class _TraktCommentsSectionState extends State<TraktCommentsSection> {
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(
                             tr("{0} likes", [comment.i('likes')]),
-                            style: const TextStyle(fontSize: 9, color: kMuted),
+                            style: kSecondaryText,
                           ),
                         ),
                     ],

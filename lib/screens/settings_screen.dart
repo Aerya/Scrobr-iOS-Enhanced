@@ -865,7 +865,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                       ),
                       subtitle: Text(
                         total > 0 ? '$done / $total' : job.s('message') ?? '',
-                        style: const TextStyle(fontSize: 10),
+                        style: kInfoText,
                       ),
                     );
                   },
@@ -1848,7 +1848,7 @@ class _DeviceGrantsSheetState extends State<DeviceGrantsSheet> {
                             grant.s('approved_at') ?? grant.s('created_at'),
                           ),
                         ]),
-                        style: const TextStyle(fontSize: 10),
+                        style: kInfoText,
                       ),
                 trailing: TextButton(
                   onPressed: id == null || _busy ? null : () => _revoke(id),

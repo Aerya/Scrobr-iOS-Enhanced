@@ -215,10 +215,7 @@ Future<bool> openRatingDialog(
               label: value.toStringAsFixed(1),
               onChanged: (v) => setState(() => value = v),
             ),
-            Text(
-              tr("0 removes the rating"),
-              style: TextStyle(fontSize: 11, color: kMuted),
-            ),
+            Text(tr("0 removes the rating"), style: kSecondaryText),
           ],
         ),
         actions: [
@@ -349,7 +346,7 @@ Future<bool> addToListDialog(
                                 [list.i('item_count') ?? 0],
                               )
                             : tr("{0} items", [list.i('item_count') ?? 0]),
-                        style: const TextStyle(fontSize: 11),
+                        style: kInfoText,
                       ),
                       trailing: already
                           ? const Icon(

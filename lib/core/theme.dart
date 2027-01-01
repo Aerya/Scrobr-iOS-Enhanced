@@ -23,6 +23,19 @@ const kRadius = 12.0;
 const kRadiusLg = 16.0;
 const kPagePad = 16.0;
 
+// Small informational text is at least 12; only dense poster badges and
+// chart axis labels may stay at 11. These tokens are where that size lives,
+// so it is changed in one place instead of in every widget.
+const double kInfoFontSize = 12;
+const double kAxisFontSize = 11;
+const TextStyle kSecondaryText = TextStyle(
+  fontSize: kInfoFontSize,
+  color: kMuted,
+);
+const TextStyle kBodyText = TextStyle(fontSize: kInfoFontSize, color: kBody);
+const TextStyle kInfoText = TextStyle(fontSize: kInfoFontSize);
+const TextStyle kAxisLabel = TextStyle(fontSize: kAxisFontSize, color: kMuted);
+
 /// Subtle raised-surface decoration shared by cards, panels and tiles.
 BoxDecoration panelDecoration({
   double radius = kRadius,
@@ -214,7 +227,7 @@ ThemeData buildTheme({String? fontFamily}) {
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
           fontFamily: fontFamily,
-          fontSize: 11,
+          fontSize: kInfoFontSize,
           fontWeight: FontWeight.w700,
           fontVariations: alloVariations(700),
           color: states.contains(WidgetState.selected) ? Colors.white : kMuted,

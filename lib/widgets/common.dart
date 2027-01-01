@@ -366,10 +366,9 @@ class RatingChip extends StatelessWidget {
           const SizedBox(width: 3),
           Text(
             label ?? fmtRating(rating),
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
+            style: kSecondaryText.copyWith(
               color: kAmber,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -521,11 +520,7 @@ class TagChip extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: const TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w600,
-          color: kBody,
-        ),
+        style: kBodyText.copyWith(fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -1023,7 +1018,7 @@ class PeopleRow extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 10.5, color: kMuted),
+                          style: kSecondaryText,
                         ),
                       ],
                     ),

@@ -241,7 +241,7 @@ class _SeasonScreenState extends State<SeasonScreen> {
                               entry.value.b('watched')
                                   ? tr("Watched")
                                   : tr("Unwatched"),
-                              style: const TextStyle(fontSize: 11),
+                              style: kInfoText,
                             ),
                             onChanged: (on) => setSheet(() {
                               if (on == true) {
@@ -524,10 +524,7 @@ class _SeasonScreenState extends State<SeasonScreen> {
                               const SizedBox(height: 4),
                               Text(
                                 tr("{0}% watched", [pct.round()]),
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: kMuted,
-                                ),
+                                style: kSecondaryText,
                               ),
                             ],
                           ),
@@ -567,10 +564,7 @@ class _SeasonScreenState extends State<SeasonScreen> {
                             onPressed: () =>
                                 _bulkEpisodes(context, episodes, null),
                             icon: const Icon(Icons.checklist_rounded, size: 16),
-                            label: Text(
-                              tr("Select"),
-                              style: TextStyle(fontSize: 11),
-                            ),
+                            label: Text(tr("Select"), style: kInfoText),
                           ),
                       ],
                     ),
@@ -662,8 +656,7 @@ class _SeasonScreenState extends State<SeasonScreen> {
                                           ),
                                           child: Text(
                                             'E$number',
-                                            style: const TextStyle(
-                                              fontSize: 10,
+                                            style: kInfoText.copyWith(
                                               fontWeight: FontWeight.w800,
                                             ),
                                           ),
@@ -685,11 +678,10 @@ class _SeasonScreenState extends State<SeasonScreen> {
                                           ),
                                           child: Text(
                                             tr("UP NEXT"),
-                                            style: TextStyle(
-                                              fontSize: 10,
+                                            style: kSecondaryText.copyWith(
+                                              color: kAccentSoft,
                                               fontWeight: FontWeight.w800,
                                               letterSpacing: 1,
-                                              color: kAccentSoft,
                                             ),
                                           ),
                                         ),
@@ -719,10 +711,7 @@ class _SeasonScreenState extends State<SeasonScreen> {
                                               episode.d('tmdb_rating')! > 0)
                                             '★ ${fmtRating(episode.d('tmdb_rating'))}',
                                         ].join(' · '),
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          color: kMuted,
-                                        ),
+                                        style: kSecondaryText,
                                       ),
                                     ],
                                   ),

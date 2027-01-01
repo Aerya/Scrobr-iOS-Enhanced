@@ -622,7 +622,7 @@ class _ListEntry extends StatelessWidget {
                     if (showOwner && list.s('username') != null)
                       Text(
                         '@${list.s('username')}',
-                        style: TextStyle(fontSize: 11, color: kAccentSoft),
+                        style: kSecondaryText.copyWith(color: kAccentSoft),
                       ),
                     if (list.s('description') != null)
                       Padding(
@@ -639,10 +639,8 @@ class _ListEntry extends StatelessWidget {
                       children: [
                         Text(
                           tr("{0} items", [list.i('item_count') ?? 0]),
-                          style: const TextStyle(
-                            fontSize: 11,
+                          style: kBodyText.copyWith(
                             fontWeight: FontWeight.w700,
-                            color: kBody,
                           ),
                         ),
                         if (privacy.isNotEmpty) ...[

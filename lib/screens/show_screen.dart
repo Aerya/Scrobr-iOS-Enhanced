@@ -179,7 +179,7 @@ class _ShowBody extends StatelessWidget {
                               tr("{0} episodes", [
                                 season.i('episode_count') ?? 0,
                               ]),
-                              style: const TextStyle(fontSize: 11),
+                              style: kInfoText,
                             ),
                             onChanged: (on) => setSheet(() {
                               final number = season.i('season_number');
@@ -434,7 +434,7 @@ class _ShowBody extends StatelessWidget {
                             return ActionChip(
                               label: Text(
                                 network.s('name') ?? '',
-                                style: const TextStyle(fontSize: 10),
+                                style: kInfoText,
                               ),
                               onPressed: id == null
                                   ? null
@@ -482,8 +482,7 @@ class _ShowBody extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     tr("Rewatch in progress"),
-                    style: TextStyle(
-                      fontSize: 11,
+                    style: kSecondaryText.copyWith(
                       color: kAmber.withValues(alpha: 0.9),
                     ),
                   ),
@@ -617,7 +616,7 @@ class _ShowBody extends StatelessWidget {
                     icon: const Icon(Icons.swap_vert_rounded, size: 16),
                     label: Text(
                       show.s('episode_order_label') ?? tr("Episode order"),
-                      style: const TextStyle(fontSize: 11),
+                      style: kInfoText,
                     ),
                   ),
               ],
@@ -701,7 +700,7 @@ class _ShowBody extends StatelessWidget {
                                   ? ' · ${yearOf(season.s('air_date'))}'
                                   : '',
                             ]),
-                            style: const TextStyle(fontSize: 10, color: kMuted),
+                            style: kSecondaryText,
                           ),
                           const SizedBox(height: 6),
                           ProgressBar(value: pct, height: 4),

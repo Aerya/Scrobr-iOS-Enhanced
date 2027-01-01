@@ -122,12 +122,12 @@ class _PersonScreenState extends State<PersonScreen> {
                       if (person.s('birthday') != null)
                         Text(
                           tr("Born {0}", [fmtDate(person.s('birthday'))]),
-                          style: const TextStyle(fontSize: 11, color: kMuted),
+                          style: kSecondaryText,
                         ),
                       if (person.s('place_of_birth') != null)
                         Text(
                           person.s('place_of_birth')!,
-                          style: const TextStyle(fontSize: 11, color: kMuted),
+                          style: kSecondaryText,
                         ),
                       const SizedBox(height: 8),
                       Text(
@@ -135,7 +135,7 @@ class _PersonScreenState extends State<PersonScreen> {
                           credits.length,
                           _totalCredits,
                         ]),
-                        style: const TextStyle(fontSize: 11, color: kMuted),
+                        style: kSecondaryText,
                       ),
                     ],
                   ),

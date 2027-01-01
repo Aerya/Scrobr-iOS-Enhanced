@@ -335,7 +335,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                           list.s('privacy_level') ?? '',
                           _sort.label,
                         ]),
-                        style: const TextStyle(fontSize: 11, color: kMuted),
+                        style: kSecondaryText,
                       ),
                     ],
                   ),

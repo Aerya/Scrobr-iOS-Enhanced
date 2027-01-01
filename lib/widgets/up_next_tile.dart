@@ -195,7 +195,7 @@ class _UpNextTileState extends State<UpNextTile> {
                                   total,
                                   left,
                                 ]),
-                          style: const TextStyle(fontSize: 11, color: kMuted),
+                          style: kSecondaryText,
                         ),
                         const SizedBox(height: 5),
                       ],

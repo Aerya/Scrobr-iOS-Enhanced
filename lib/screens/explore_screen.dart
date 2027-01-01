@@ -187,10 +187,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   'trending': tr("Trending"),
                 }.entries) ...[
                   ChoiceChip(
-                    label: Text(
-                      entry.value,
-                      style: const TextStyle(fontSize: 11),
-                    ),
+                    label: Text(entry.value, style: kInfoText),
                     selected: _category == entry.key,
                     onSelected: (_) => _setCategory(entry.key),
                   ),
@@ -209,7 +206,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       _filters.summary(_type),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 10, color: kMuted),
+                      style: kSecondaryText,
                     ),
                   ),
                   TextButton(
@@ -217,7 +214,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       setState(() => _filters = const _ExploreFilters());
                       _load(reset: true);
                     },
-                    child: Text(tr("Clear"), style: TextStyle(fontSize: 10)),
+                    child: Text(tr("Clear"), style: kInfoText),
                   ),
                 ],
               ),
@@ -554,7 +551,7 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
               runSpacing: 2,
               children: _genresList.map((genre) {
                 return FilterChip(
-                  label: Text(tr(genre), style: const TextStyle(fontSize: 11)),
+                  label: Text(tr(genre), style: kInfoText),
                   selected: _genres.contains(genre),
                   onSelected: (on) => setState(() {
                     on ? _genres.add(genre) : _genres.remove(genre);
