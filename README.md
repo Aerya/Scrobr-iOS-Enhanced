@@ -93,10 +93,16 @@ also depends on your Android permissions and Obtainium settings.
 - Optional Library tab (off by default; enable in Settings) for movies and shows
   with sort, watched/rating/list/year/genre filters, saved presets and infinite
   scrolling.
-- Search across TMDB movies, shows and people, plus Scrob user search.
+- Search across TMDB movies, shows and people, plus Scrob user search. Voice
+  search hands your speech to the device's speech-recognition service, and QR
+  sign-in uses the camera to read a server QR code.
 - Movie, show, season, episode, person, collection and studio/company pages
   with cast, crew, recommendations, release dates and where-to-watch.
 - Trending trailer row on Discover.
+- Optional Discover → Shows row of airing Korean, Chinese and Japanese dramas
+  from TVmaze (off by default), and exact TVmaze episode air times for
+  calendar-release notifications (exact times are on by default, but only used
+  while Calendar releases is enabled).
 - Screen readers can expand and collapse grouped episodes in watch history.
 - On servers offering spoiler protection, choose which unwatched episode
   details to hide in Settings. Reveal them temporarily on the episode page.
@@ -137,6 +143,8 @@ also depends on your Android permissions and Obtainium settings.
   default follows the phone zone.
 - Release APK workflows: `v*` tags publish pre-release split + universal APKs
   through the all-ABI workflow; the universal-only workflow is manual.
+- Privacy: no ads, analytics or crash reporting. Credentials are kept in
+  Android's `EncryptedSharedPreferences`, not the plain preferences file.
 
 ## Run
 
@@ -154,26 +162,35 @@ then saves it. No server is bundled or assumed.
 flutter build apk --release
 ```
 
-Release builds are currently signed with the debug key so they are directly
-installable. Add a keystore and signing config before publishing.
+Without the keystore secrets below, the build falls back to the debug key so
+it is directly installable. Current release workflows refuse to publish a
+debug-signed build.
 
 See [PARITY.md](PARITY.md) for the web-to-native feature map and deliberate
 exclusions.
 
 ## Engineering
 
-- Artwork is disk-cached through `cached_network_image` with the session
-  headers; public TMDB/TVDB URLs are the fallback.
+- Artwork is disk-cached through `cached_network_image`. Proxy requests carry
+  the session headers; a failed public TMDB or TVDB image falls back to the
+  public URL without credentials, and API-key sessions load those directly.
 - Bottom tabs are built lazily on first visit.
 - API calls time out after 20 seconds; binary and multipart calls share the
   same 401 handling as normal requests.
 - Home watch actions are optimistic and queued locally; the queue flushes after
-  5 seconds of inactivity and is not persisted across a force-close.
+  5 seconds of inactivity and survives a force-close.
 - Timestamps are rendered in the phone time zone by default, or an optional
   IANA override, using the bundled `timezone` database. History and the watch
   sync sheet use the account’s 24-hour time setting, which defaults to off.
-- CI runs `flutter analyze --no-fatal-infos` and `flutter test` on pull requests
-  and pushes to `main` (`.github/workflows/ci.yml`).
+- CI runs the release-script checks, `flutter analyze --no-fatal-infos` and
+  `flutter test`, plus the Android build and the Kotlin JVM unit tests under
+  `android/app/src/test`, on pull requests and pushes to `main`
+  (`.github/workflows/ci.yml`).
+- Calendar-release notifications are native (`android/app/src/main/kotlin`).
+  TVmaze is contacted only while the experimental Asian-drama row is on (off by
+  default) or while exact episode air times are on (on by default) together
+  with Calendar releases (off by default); the
+  [privacy policy](PRIVACY.md) lists what is sent.
 
 ## Release workflow
 
