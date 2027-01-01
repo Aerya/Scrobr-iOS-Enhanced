@@ -16,6 +16,7 @@ class BackupScreen extends StatefulWidget {
 
 class _BackupScreenState extends State<BackupScreen> {
   SharedPreferences? _prefs;
+  AppLifecycleListener? _lifecycle;
   String? _uri;
   String? _directoryName;
   String _frequency = backupFrequencyOff;
@@ -28,10 +29,33 @@ class _BackupScreenState extends State<BackupScreen> {
   void initState() {
     super.initState();
     _load();
+    // The native backup worker writes the last result to the shared
+    // preferences file in its own process; re-read it on resume instead of
+    // keeping the values loaded when the screen opened.
+    _lifecycle = AppLifecycleListener(onResume: _reload);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle?.dispose();
+    super.dispose();
+  }
+
+  /// Reads the preferences again and shows the latest status. The options the
+  /// user is editing live in state, so the rebuild only updates what is read
+  /// from the preferences (the last backup and last error).
+  Future<void> _reload() async {
+    final prefs = _prefs;
+    if (prefs == null) return;
+    await prefs.reload();
+    if (!mounted) return;
+    // Everything shown here is read from _prefs in build; rebuilding is enough.
+    setState(() {});
   }
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
     if (!mounted) return;
     setState(() {
       _prefs = prefs;
