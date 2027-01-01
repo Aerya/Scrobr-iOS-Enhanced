@@ -323,6 +323,8 @@ const frenchMessages = <String, String>{
   "Delete entry": "Supprimer l’entrée",
   "Delete list": "Supprimer la liste",
   "Delete list?": "Supprimer la liste ?",
+  "Delete {0} lists?": "Supprimer {0} listes ?",
+  "This cannot be undone.": "Cette action est irréversible.",
   "Delete user?": "Supprimer l’utilisateur ?",
   "Deleted {0} entries": "{0} entrées supprimées",
   "Deleted {0} lists": "{0} listes supprimées",

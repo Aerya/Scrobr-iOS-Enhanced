@@ -67,11 +67,23 @@ class _ListsScreenState extends State<ListsScreen> {
     return merged;
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    if (!mounted) return;
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Future<void> _deleteSelected() async {
     final ids = _selected.toList();
     if (ids.isEmpty) return;
+    final ok = await confirmAction(
+      context,
+      title: tr("Delete {0} lists?", [ids.length]),
+      message: tr("This cannot be undone."),
+      confirmLabel: 'Delete',
+    );
+    if (!ok || !mounted) return;
     final app = ScrobScope.read(context);
     setState(() {
       _selecting = false;
@@ -310,7 +322,7 @@ class _ListsScreenState extends State<ListsScreen> {
                   Text(tr("{0} selected", [_selected.length])),
                   const Spacer(),
                   TextButton(
-                    onPressed: _selected.isEmpty ? _deleteSelected : null,
+                    onPressed: _selected.isEmpty ? null : _deleteSelected,
                     child: Text(tr("Delete")),
                   ),
                 ],
