@@ -865,23 +865,45 @@ class AppState extends ChangeNotifier {
     final previousApiKey = apiKey;
     final previousMe = me;
     final previousSettings = settings;
+    final previousCache = _apiCache;
+    final previousWatched = Set<int>.of(_watchedMovieIds);
     final nextToken =
         await SecureStore.read(_accountTokenKey(account.key)) ?? account.token;
     final nextApiKey =
         await SecureStore.read(_accountApiKeyKey(account.key)) ??
         account.apiKey;
+    if ((nextToken == null || nextToken.isEmpty) &&
+        (nextApiKey == null || nextApiKey.isEmpty)) {
+      throw ApiException(0, tr("Could not switch account: no saved sign-in"));
+    }
 
-    await _clearCredentials(notify: false);
+    await _persistWatchQueue();
+    _clearCredentialsInMemory();
     server = normalizeOrigin(account.server);
-    token = nextToken;
-    apiKey = nextApiKey;
+    token = nextToken != null && nextToken.isNotEmpty ? nextToken : null;
+    apiKey = nextApiKey != null && nextApiKey.isNotEmpty ? nextApiKey : null;
+    final switchingToApiKey = token == null && apiKey != null;
     _apiCache = ApiCache(_prefs, currentAccountKey);
     _client = null;
     await _prefs.setString(_kServer, server);
-    await SecureStore.write('active_token', nextToken);
-    await SecureStore.write('active_api_key', nextApiKey);
+    await SecureStore.write('active_token', token);
+    await SecureStore.write('active_api_key', apiKey);
     try {
-      await _loadSession();
+      _assertServerAllowed();
+      if (switchingToApiKey) {
+        // /auth/me refuses API keys, so validate the key the same way login
+        // does: a one-row history read. The profile stays optional.
+        await client.get('/history', {'page': 1, 'page_size': 1});
+        me = null;
+        settings = null;
+        try {
+          await _loadSession();
+        } catch (_) {
+          // The profile is optional in API-key mode.
+        }
+      } else {
+        await _loadSession();
+      }
       await _rememberCurrentAccount();
       await _loadWatchQueue();
       notifyListeners();
@@ -891,6 +913,10 @@ class AppState extends ChangeNotifier {
       apiKey = previousApiKey;
       me = previousMe;
       settings = previousSettings;
+      _apiCache = previousCache;
+      _watchedMovieIds
+        ..clear()
+        ..addAll(previousWatched);
       _client = null;
       await _prefs.setString(_kServer, server);
       await SecureStore.write('active_token', previousToken);
@@ -899,6 +925,22 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       rethrow;
     }
+  }
+
+  /// Resets in-memory session fields without touching SecureStore or prefs,
+  /// used when switching accounts (the caller writes the next credentials).
+  /// The response cache is kept so a failed switch can restore it untouched.
+  void _clearCredentialsInMemory() {
+    token = null;
+    apiKey = null;
+    me = null;
+    settings = null;
+    sessionError = null;
+    _client = null;
+    _followingListId = null;
+    _followingItems = null;
+    _watchedMovieIds.clear();
+    _clearWatchQueue();
   }
 
   Future<void> _rememberCurrentAccount() async {

@@ -271,6 +271,8 @@ const frenchMessages = <String, String>{
   "Could not start push: {0}": "Impossible de lancer l’envoi : {0}",
   "Could not start session: {0}": "Impossible de démarrer la session : {0}",
   "Could not start sync: {0}": "Impossible de lancer la synchronisation : {0}",
+  "Could not switch account: no saved sign-in":
+      "Impossible de changer de compte : aucune connexion enregistrée",
   "Could not switch account: {0}": "Impossible de changer de compte : {0}",
   "Could not unwatch: {0}": "Impossible de marquer comme non vu : {0}",
   "Could not update Following: {0}":
@@ -494,6 +496,7 @@ const frenchMessages = <String, String>{
   "Japanese": "Japonais",
   "Keep typing": "Continuez à saisir",
   "Key is valid": "Clé valide",
+  "Key {0}": "Clé {0}",
   "Key test completed": "Test de la clé terminé",
   "Key test failed: {0}": "Échec du test de la clé : {0}",
   "Kids": "Jeunesse",

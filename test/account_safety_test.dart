@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:scrobr/core/accounts.dart';
+import 'package:scrobr/core/api.dart';
 import 'package:scrobr/core/app_state.dart';
+import 'package:scrobr/widgets/account_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _server = 'https://scrob.example';
@@ -38,6 +40,7 @@ class FakeSecureStore {
 /// the real server does.
 MockClient fakeScrob({
   Map<String, dynamic> Function(http.BaseRequest request)? history,
+  Set<String>? validKeys,
 }) {
   return MockClient((request) async {
     final path = request.url.path;
@@ -56,6 +59,12 @@ MockClient fakeScrob({
         }),
         200,
       );
+    }
+    if (path.endsWith('/history') &&
+        request.method == 'GET' &&
+        validKeys != null &&
+        !validKeys.contains(key)) {
+      return http.Response(jsonEncode({'detail': 'Invalid API key'}), 401);
     }
     if (path.endsWith('/history') && request.method == 'POST') {
       return http.Response(jsonEncode(history?.call(request) ?? true), 200);
@@ -369,7 +378,175 @@ void main() {
         addTearDown(tokenState.dispose);
         await tokenState.init();
         expect(tokenState.me?['id'], 7);
+        // Let the background session refresh of the token state settle.
+        await Future<void>.delayed(const Duration(milliseconds: 50));
       },
     );
+  });
+
+  group('API-key logout and switching', () {
+    Future<AppState> loggedInWithKey(String key) async {
+      final state = AppState(
+        initialServer: _server,
+        httpClient: fakeScrob(validKeys: {_apiKey, _otherKey}),
+      );
+      addTearDown(state.dispose);
+      await state.init();
+      await state.loginWithApiKey(key);
+      return state;
+    }
+
+    test(
+      'logging out an API-key session removes the account and its secrets',
+      () async {
+        await setUpChannels({'scrobr_server': _server});
+        final state = await loggedInWithKey(_apiKey);
+        final id = state.currentAccountKey;
+        expect(state.accounts.map((a) => a.key), contains(id));
+        expect(secure.values['account_api_key:$id'], _apiKey);
+        expect(secure.values['active_api_key'], _apiKey);
+
+        await state.logout();
+
+        expect(state.isLoggedIn, isFalse);
+        expect(state.currentAccountKey, isNot(id));
+        final prefs = await SharedPreferences.getInstance();
+        expect(
+          SavedAccount.decode(prefs.getString(accountsKey))
+              .where((a) => a.key == id),
+          isEmpty,
+        );
+        expect(secure.values.containsKey('account_api_key:$id'), isFalse);
+        expect(secure.values.containsKey('account_token:$id'), isFalse);
+        expect(secure.values.containsKey('active_api_key'), isFalse);
+      },
+    );
+
+    test(
+      'switch to a second API-key account on the same server and back',
+      () async {
+        await setUpChannels({'scrobr_server': _server});
+        final state = await loggedInWithKey(_apiKey);
+        final firstId = state.currentAccountKey;
+        // Signing in with another key while the first is still saved.
+        await state.addAccount();
+        await state.loginWithApiKey(_otherKey);
+        final secondId = state.currentAccountKey;
+        expect(secondId, isNot(firstId));
+        expect(state.accounts.map((a) => a.key).toSet(), {firstId, secondId});
+
+        final first = state.accounts.firstWhere((a) => a.key == firstId);
+        await state.switchAccount(first);
+        expect(state.currentAccountKey, firstId);
+        expect(state.apiKey, _apiKey);
+        expect(state.userId, isNull);
+
+        final second = state.accounts.firstWhere((a) => a.key == secondId);
+        await state.switchAccount(second);
+        expect(state.currentAccountKey, secondId);
+        expect(state.apiKey, _otherKey);
+        expect(state.userId, isNull);
+      },
+    );
+
+    test(
+      'a failed switch restores the previous session and its cache',
+      () async {
+        await setUpChannels({'scrobr_server': _server});
+        // The second key fails the /history validation; after the failed
+        // switch the server is made unavailable so only a surviving cache can
+        // answer the final /lists read.
+        var listsAvailable = true;
+        final client = MockClient((request) async {
+          final path = request.url.path;
+          final key = request.headers['X-Api-Key'];
+          if (path.endsWith('/auth/me') || path.endsWith('/auth/settings')) {
+            return http.Response(
+              jsonEncode({'detail': 'Not authenticated'}),
+              401,
+            );
+          }
+          if (path.endsWith('/history')) {
+            if (key == _otherKey) {
+              return http.Response(jsonEncode({'detail': 'bad key'}), 401);
+            }
+            return http.Response(jsonEncode({'items': []}), 200);
+          }
+          if (path.endsWith('/lists')) {
+            if (!listsAvailable) {
+              return http.Response(jsonEncode({'detail': 'down'}), 500);
+            }
+            return http.Response(
+              jsonEncode({
+                'lists': ['first-cache'],
+              }),
+              200,
+            );
+          }
+          return http.Response('{}', 200);
+        });
+        final state = AppState(initialServer: _server, httpClient: client);
+        addTearDown(state.dispose);
+        await state.init();
+        await state.loginWithApiKey(_apiKey);
+        final firstId = state.currentAccountKey;
+        final seeded = await state.get(
+          '/lists',
+          null,
+          const Duration(minutes: 5),
+        );
+        expect((seeded as Map<String, dynamic>)['lists'], ['first-cache']);
+        final secondId = accountIdentity(server: _server, apiKey: _otherKey);
+        final before = state.accounts;
+        final failing = SavedAccount(
+          server: _server,
+          name: 'API key',
+          accountId: secondId,
+        );
+        secure.values['account_api_key:$secondId'] = _otherKey;
+
+        await expectLater(
+          state.switchAccount(failing),
+          throwsA(isA<ApiException>()),
+        );
+        listsAvailable = false;
+
+        expect(state.currentAccountKey, firstId);
+        expect(state.apiKey, _apiKey);
+        expect(state.accounts.map((a) => a.key), before.map((a) => a.key));
+        expect(secure.values['active_api_key'], _apiKey);
+        // The original account's response cache survived the failed switch
+        // (the server no longer answers, so a cache miss would throw).
+        final hit = await state.get('/lists', null, const Duration(minutes: 5));
+        expect((hit as Map<String, dynamic>)['lists'], ['first-cache']);
+      },
+    );
+
+    test('the account sheet tells two API keys on one server apart', () {
+      final first = SavedAccount(
+        server: _server,
+        name: 'API key',
+        accountId: accountIdentity(server: _server, apiKey: _apiKey),
+      );
+      final second = SavedAccount(
+        server: _server,
+        name: 'API key',
+        accountId: accountIdentity(server: _server, apiKey: _otherKey),
+      );
+      final user = const SavedAccount(
+        server: _server,
+        name: 'Alice',
+        userId: 7,
+      );
+      final labels = [
+        for (final account in [first, second, user])
+          accountSheetSubtitle(account, [first, second, user]),
+      ];
+      expect(labels[0], isNot(labels[1]));
+      expect(labels[0], contains('scrob.example'));
+      expect(labels[0], isNot(contains(_apiKey)));
+      expect(labels[1], isNot(contains(_otherKey)));
+      expect(labels[2], 'scrob.example');
+    });
   });
 }
