@@ -30,8 +30,54 @@ Future<void> _mount(WidgetTester tester, Widget child) async {
   );
 }
 
+UpNextTile _tile({String? statusLabel, String? subtitle = 'The cadence'}) =>
+    UpNextTile(
+      title: 'Orbit',
+      posterUrl: null,
+      episodeCode: 'S03E01',
+      statusLabel: statusLabel,
+      subtitle: subtitle,
+      onTap: () {},
+      onCheck: () async {},
+    );
+
+/// Pumps [child] on a 360 dp wide surface at [scale] text size, with the app
+/// strings in [language].
+Future<void> _mountTile(
+  WidgetTester tester,
+  Widget child, {
+  double scale = 1,
+  String language = 'en',
+}) async {
+  AppStrings.languageCode = language;
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 3;
+  final state = AppState();
+  addTearDown(state.dispose);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: ScrobScope(
+        notifier: state,
+        child: MediaQuery(
+          data: MediaQueryData(
+            size: const Size(360, 800),
+            textScaler: TextScaler.linear(scale),
+          ),
+          child: Scaffold(body: child),
+        ),
+      ),
+    ),
+  );
+}
+
 void main() {
-  tearDown(() => AppStrings.languageCode = 'en');
+  tearDown(() {
+    AppStrings.languageCode = 'en';
+    final view =
+        TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
+    view.resetPhysicalSize();
+    view.resetDevicePixelRatio();
+  });
 
   test('only the two server statuses become text, in both languages', () {
     expect(nextUpLabelText('new_season'), 'New season');
@@ -151,21 +197,10 @@ void main() {
   testWidgets('home tile reads the status with its label, once', (
     tester,
   ) async {
-    await _mount(
-      tester,
-      UpNextTile(
-        title: 'Orbit',
-        posterUrl: null,
-        episodeCode: 'S03E01',
-        statusLabel: 'New season',
-        subtitle: 'The cadence',
-        onTap: () {},
-        onCheck: () async {},
-      ),
-    );
+    await _mount(tester, _tile(statusLabel: 'New season'));
     expect(find.text('New season'), findsOneWidget);
-    // The chip is excluded from semantics; the tile's own label has the
-    // status once.
+    // The status line is excluded from semantics; the tile's own label has
+    // the status once.
     expect(find.bySemanticsLabel(RegExp('^New season')), findsNothing);
     final node = tester.getSemantics(
       find.bySemanticsLabel(RegExp('^Orbit\. Open next episode')),
@@ -184,24 +219,87 @@ void main() {
       mark.getSemanticsData().hasAction(semantics.SemanticsAction.tap),
       isTrue,
     );
-    // The chip sits on the same row as the episode code, not above it.
+    // The status is a plain line of text above the title, not a chip next to
+    // the episode code.
+    expect(
+      find.descendant(
+        of: find.byType(UpNextTile),
+        matching: find.byType(TagChip),
+      ),
+      findsNothing,
+    );
+    expect(find.byType(NextUpStatusLine), findsOneWidget);
+    final status = tester.getRect(find.text('New season'));
+    final title = tester.getRect(find.text('Orbit'));
+    expect(status.bottom, lessThanOrEqualTo(title.top));
     final code = tester.getRect(find.text('S03E01'));
-    final chip = tester.getRect(find.text('New season'));
-    expect((chip.center.dy - code.center.dy).abs(), lessThan(12));
+    expect(code.top, greaterThanOrEqualTo(title.bottom));
+  });
+
+  testWidgets('home tile status stays a line at 360 dp and 130% text', (
+    tester,
+  ) async {
+    Future<void> check(String language, double scale, String status) async {
+      await _mountTile(
+        tester,
+        _tile(statusLabel: status),
+        scale: scale,
+        language: language,
+      );
+      final statusRect = tester.getRect(find.text(status));
+      final titleRect = tester.getRect(find.text('Orbit'));
+      expect(
+        statusRect.height,
+        lessThan(1.5 * 12 * scale),
+        reason: '"$status" wraps at $scale',
+      );
+      expect(
+        statusRect.bottom,
+        lessThanOrEqualTo(titleRect.top),
+        reason: '"$status" is not above the title',
+      );
+      expect(tester.takeException(), isNull);
+    }
+
+    for (final status in ['New season', 'Season finale']) {
+      await check('en', 1, status);
+      await check('en', 1.3, status);
+    }
+    for (final status in ['Nouvelle saison', 'Finale de saison']) {
+      await check('fr', 1, status);
+      await check('fr', 1.3, status);
+    }
+  });
+
+  testWidgets('home tile status keeps the height of a one-line title', (
+    tester,
+  ) async {
+    await _mountTile(tester, _tile(subtitle: null));
+    final withoutHeight = tester.getSize(find.byType(UpNextTile)).height;
+    await _mountTile(tester, _tile(statusLabel: 'New season', subtitle: null));
+    final withHeight = tester.getSize(find.byType(UpNextTile)).height;
+    expect(withHeight, withoutHeight);
+  });
+
+  testWidgets('home tile status leaves the episode code and name row alone', (
+    tester,
+  ) async {
+    await _mountTile(tester, _tile());
+    final code = tester.getRect(find.text('S03E01'));
+    final name = tester.getRect(find.text('The cadence'));
+    await _mountTile(tester, _tile(statusLabel: 'New season'));
+    final codeWith = tester.getRect(find.text('S03E01'));
+    final nameWith = tester.getRect(find.text('The cadence'));
+    // The code and the episode name share one row.
+    expect((nameWith.center.dy - codeWith.center.dy).abs(), lessThan(6));
+    // The status takes no space from the episode name.
+    expect(nameWith.left, name.left);
+    expect(nameWith.width, name.width);
+    expect(codeWith.left, code.left);
   });
 
   testWidgets('home tile without a status is unchanged', (tester) async {
-    await _mount(
-      tester,
-      UpNextTile(
-        title: 'Orbit',
-        posterUrl: null,
-        episodeCode: 'S03E01',
-        subtitle: 'The cadence',
-        onTap: () {},
-        onCheck: () async {},
-      ),
-    );
+    await _mount(tester, _tile());
     expect(
       find.bySemanticsLabel(RegExp('^Orbit\. Open next episode')),
       findsOneWidget,
@@ -230,7 +328,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('shows the status chip and reads it with the row', (
+    testWidgets('shows the status line and reads it with the row', (
       tester,
     ) async {
       await open(tester, [
@@ -238,10 +336,15 @@ void main() {
       ]);
       expect(find.text('New season'), findsOneWidget);
       // The subtitle carries only the episode code and the show title; the
-      // status appears once, as the chip.
+      // status appears once, as the gold line above the title.
       expect(find.text('S3E1 · Orbit'), findsOneWidget);
-      // The chip is part of the row's readable content, once: the subtitle
-      // under it no longer repeats the status.
+      expect(find.byType(NextUpStatusLine), findsOneWidget);
+      expect(
+        tester.getRect(find.text('New season')).bottom,
+        lessThanOrEqualTo(tester.getRect(find.text('Orbit')).top),
+      );
+      // The status line is part of the row's readable content, once: the
+      // subtitle under it no longer repeats the status.
       final node = tester.getSemantics(
         find.bySemanticsLabel(RegExp(r'^Orbit\b.*S3E1 · Orbit', dotAll: true)),
       );
@@ -275,7 +378,7 @@ void main() {
       );
     });
 
-    testWidgets('an item without a status has neither chip nor text', (
+    testWidgets('an item without a status has neither line nor text', (
       tester,
     ) async {
       await open(tester, [
@@ -284,6 +387,7 @@ void main() {
       ]);
       expect(find.text('New season'), findsNothing);
       expect(find.text('Season finale'), findsNothing);
+      expect(find.byType(NextUpStatusLine), findsNothing);
       expect(find.text('S3E1 · Orbit'), findsOneWidget);
       final node = tester.getSemantics(
         find.bySemanticsLabel(RegExp(r'^Orbit\b.*S3E1 · Orbit', dotAll: true)),

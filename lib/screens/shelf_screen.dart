@@ -673,8 +673,8 @@ class _WideMediaTile extends StatelessWidget {
   final Map<String, dynamic> media;
   final String? subtitle;
 
-  /// A short status such as "New season", shown as a small chip under the
-  /// title. Null for every other row, so nothing else changes.
+  /// A short status such as "New season", shown as a small gold line above
+  /// the title. Null for every other row, so nothing else changes.
   final String? badge;
   final Widget? trailing;
   final double? progress;
@@ -743,6 +743,10 @@ class _WideMediaTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (badge != null) ...[
+                    NextUpStatusLine(label: badge!),
+                    const SizedBox(height: 2),
+                  ],
                   Text(
                     title,
                     maxLines: 2,
@@ -752,11 +756,6 @@ class _WideMediaTile extends StatelessWidget {
                       fontSize: 13,
                     ),
                   ),
-                  if (badge != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: TagChip(label: badge!),
-                    ),
                   if (subtitle != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
@@ -764,7 +763,7 @@ class _WideMediaTile extends StatelessWidget {
                         subtitle!,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, color: kMuted),
+                        style: kSecondaryText,
                       ),
                     ),
                   if (progress != null) ...[

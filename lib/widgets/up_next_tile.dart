@@ -35,8 +35,8 @@ class UpNextTile extends StatefulWidget {
   final String? subtitle;
 
   /// Short status text from the server ("New season", "Season finale"), shown
-  /// as a small chip next to the episode code and read with the tile. Null
-  /// when the server sent none.
+  /// as a small gold line above the title and read with the tile. Null when
+  /// the server sent none.
   final String? statusLabel;
   final int? watched;
   final int? total;
@@ -77,7 +77,7 @@ class _UpNextTileState extends State<UpNextTile> {
             : null);
 
     final status = widget.statusLabel;
-    // The status is part of the tile's own label and the chip is hidden from
+    // The status is part of the tile's own label and the line is hidden from
     // the accessibility tree, so it is read once and the tile keeps its
     // button, tap and "Mark watched" actions for TalkBack.
     return Semantics(
@@ -111,6 +111,12 @@ class _UpNextTileState extends State<UpNextTile> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (status != null) ...[
+                        ExcludeSemantics(
+                          child: NextUpStatusLine(label: status),
+                        ),
+                        const SizedBox(height: 2),
+                      ],
                       Text(
                         widget.title,
                         maxLines: 2,
@@ -141,15 +147,6 @@ class _UpNextTileState extends State<UpNextTile> {
                                 ),
                               ),
                             ),
-                            if (status != null)
-                              Flexible(
-                                child: Padding(
-                                  padding: const EdgeInsets.only(left: 6),
-                                  child: ExcludeSemantics(
-                                    child: TagChip(label: status),
-                                  ),
-                                ),
-                              ),
                             if (widget.loading) ...[
                               const SizedBox(width: 8),
                               const SkeletonBox(
@@ -173,9 +170,6 @@ class _UpNextTileState extends State<UpNextTile> {
                             ],
                           ],
                         ),
-                      ] else if (status != null) ...[
-                        const SizedBox(height: 6),
-                        ExcludeSemantics(child: TagChip(label: status)),
                       ] else if (widget.subtitle != null) ...[
                         const SizedBox(height: 3),
                         Text(
