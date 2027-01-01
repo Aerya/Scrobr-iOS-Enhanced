@@ -160,7 +160,7 @@ class _FontSettingsScreenState extends State<FontSettingsScreen> {
                               font.roundness,
                               font.optical,
                             ]),
-                      style: const TextStyle(fontSize: 11.5, color: kMuted),
+                      style: kSecondaryText,
                     ),
                   ),
                 ],
@@ -205,11 +205,9 @@ class _FontPreview extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Text(
                     tr("Preview"),
-                    style: const TextStyle(
-                      fontSize: 11,
+                    style: kSecondaryText.copyWith(
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.1,
-                      color: kMuted,
                     ),
                   ),
                 ),
@@ -333,29 +331,16 @@ class _AxisSlider extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Row(
               children: [
-                Text(
-                  low,
-                  style: const TextStyle(fontSize: 10.5, color: kMuted),
-                ),
+                Text(low, style: kSecondaryText),
                 const Spacer(),
-                Text(
-                  high,
-                  style: const TextStyle(fontSize: 10.5, color: kMuted),
-                ),
+                Text(high, style: kSecondaryText),
               ],
             ),
           ),
           if (hint.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(2, 6, 2, 0),
-              child: Text(
-                hint,
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: kMuted,
-                  height: 1.45,
-                ),
-              ),
+              child: Text(hint, style: kSecondaryText.copyWith(height: 1.45)),
             ),
         ],
       ),

@@ -41,6 +41,7 @@ by source inspection.
 | Mark watched through an episode | Confirms the cutoff and uses individual episode writes, including on older servers | Regular seasons only. Episodes without confirmed air dates are skipped |
 | Explore and Home | Dropped-title filters, section order and visibility, Next Up actions and grid/list preferences | Requires account settings from Scrob 2.41+ |
 | Movie and episode plays | One-click watched preference, play dates, rewatches and custom timestamps | Servers without this preference retain direct watch toggles |
+| Collection | Adding a movie or show opens a "Collected on" sheet with "Today" (no `collected_at`; the server uses now) and "Pick a date"; a picked day is sent as local noon expressed in UTC on `POST /media/collect` and `/media/collect-show`, and picking today behaves like Today. Dismissing the sheet or cancelling the picker sends nothing | Removing from the library sends no date |
 | Spoilers | Configure unwatched episode titles, summaries, stills, ratings, runtime and comments in Settings. Reveal on the episode page. | The controls appear when the account exposes spoiler preferences. Android system notifications remain separate. |
 | Connections | Device approvals, Silo connections on Scrob 2.45+ (library selection, skipping unmatched titles) and optional skipping of unmatched titles on Plex, Jellyfin, Emby and Silo | Link new connections |
 
@@ -73,6 +74,12 @@ widgets also fall back to the public TMDB/TVDB URL if the proxy fails.
   by the next export or app start; the newest copy is kept for the share
   target that may still be reading it. Only `scrob-export-*.zip` and
   `scrob_backup_*.bak` copies are ever deleted.
+- Export needs a password session: the proxy's `/api/proxy/export/data`
+  checks the session token only, so an API key never reaches the route. The
+  export tile lives in the Account section, which API-key sessions do not see;
+  the API-key card says data export needs a password login, and the export
+  guard in the settings screen refuses an API-key session before any request
+  is sent. A 401 never signs the user out.
 - Native import: `.zip` picker → `POST /export/import`.
 - On 2.43.2, new Scrob exports include dropped shows and movies. Android
   requests watched-data import, which also restores those entries when present.

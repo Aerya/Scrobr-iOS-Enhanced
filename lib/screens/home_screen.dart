@@ -19,6 +19,7 @@ import '../core/home_refresh.dart';
 import '../core/home_sort.dart';
 import '../core/movie_shelf.dart';
 import '../core/nav.dart';
+import '../core/next_up_label.dart';
 import '../core/theme.dart';
 import '../core/watch_sync.dart';
 import '../l10n/strings.dart';
@@ -234,7 +235,9 @@ class _HomeScreenState extends State<HomeScreen> {
         // up".
         throw Exception(tr("Could not load your Up Next"));
       }
-      _shows = asMaps(asMap(results[0])['next_up']);
+      _shows = asMaps(asMap(results[0])['next_up'])
+          .map(tagNextUpLabel)
+          .toList();
       _showsLoaded = true;
       _showOverrides.clear();
       _saveCache(_showsCacheKey(app), {'shows': _shows, 'progress': _progress});
@@ -509,7 +512,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) {
       setState(() {
         _showOverrides[showId] = {
-          ...item,
+          ...withoutNextUpLabel(item),
           'type': 'episode',
           'season_number': season,
           'episode_number': episode + 1,
@@ -527,14 +530,15 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_undoneShows.remove(showId)) return;
       setState(() {
         // Null means the series has no next episode, so remove the row then.
-        _showOverrides[showId] = next;
+        // A next episode found here has no server status of its own.
+        _showOverrides[showId] = next == null ? null : withoutNextUpLabel(next);
       });
     } catch (_) {
       if (!mounted) return;
       if (_undoneShows.remove(showId)) return;
       setState(() {
         _showOverrides[showId] = {
-          ...item,
+          ...withoutNextUpLabel(item),
           'episode_name': tr("Could not load next episode"),
           'title': tr("Could not load next episode"),
           'tmdb_id': null,
@@ -552,7 +556,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (showId == null || season == null || episode == null) return null;
 
     Map<String, dynamic> merge(Map<String, dynamic> next) => {
-      ...item,
+      ...withoutNextUpLabel(item),
       ...next,
       'type': 'episode',
       'show_tmdb_id': showId,
@@ -588,6 +592,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     return null;
   }
+
+  /// The Next Up row as the server last sent it. After a check, the row now
+  /// points at the following episode (or at a placeholder while it is looked
+  /// up); the server's status belonged to the episode before it.
+  Map<String, dynamic> _upNextRow(Map<String, dynamic> item) =>
+      item.b('_loading') ? item : keepNextUpLabelFor(item);
 
   bool _isAired(Map<String, dynamic> episode) {
     final airDate = DateTime.tryParse(episode.s('air_date') ?? '');
@@ -945,7 +955,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final override = _showOverrides[showId];
         if (override != null) visibleShows.add(override);
       } else {
-        visibleShows.add(item);
+        visibleShows.add(_upNextRow(item));
       }
     }
     if (visibleShows.isEmpty) {
@@ -983,6 +993,7 @@ class _HomeScreenState extends State<HomeScreen> {
           posterUrl: ScrobScope.of(context)
               .imageUrl(posterPathFor(item), size: 'w185'),
           episodeCode: code,
+          statusLabel: item.b('_loading') ? null : nextUpLabelOf(item),
           subtitle:
               item.b('_loading') ||
                   EpisodeSpoilers(
@@ -1382,10 +1393,8 @@ class _Shortcuts extends StatelessWidget {
                           fit: BoxFit.scaleDown,
                           child: Text(
                             items[i].$3,
-                            style: const TextStyle(
-                              fontSize: 11,
+                            style: kBodyText.copyWith(
                               fontWeight: FontWeight.w700,
-                              color: kBody,
                             ),
                           ),
                         ),

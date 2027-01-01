@@ -7,6 +7,7 @@ import '../core/dashboard.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
 import '../core/nav.dart';
+import '../core/next_up_label.dart';
 import '../core/watch_sync.dart';
 import '../l10n/strings.dart';
 import '../widgets/common.dart';
@@ -255,6 +256,7 @@ class _EpisodeHeroState extends State<_EpisodeHero> {
     final app = ScrobScope.of(context);
     final collection = episodeCollectionRequest(item);
     final collected = item.b('in_library');
+    final upNextLabel = nextUpLabelOf(item);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       child: Row(
@@ -265,6 +267,11 @@ class _EpisodeHeroState extends State<_EpisodeHero> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (upNextLabel != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: TagChip(label: upNextLabel),
+                  ),
                 TextButton.icon(
                   icon: const Icon(Icons.check_circle_outline),
                   label: Text(tr("Mark watched")),

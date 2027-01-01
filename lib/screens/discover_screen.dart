@@ -433,10 +433,7 @@ class _TrailerRow extends StatelessWidget {
                         item.s('title') ?? '',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: kInfoText.copyWith(fontWeight: FontWeight.w600),
                       ),
                     ],
                   ),

@@ -9,6 +9,7 @@ import '../core/episode_spoilers.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
 import '../core/nav.dart';
+import '../core/next_up_label.dart';
 import '../core/theme.dart';
 import '../l10n/strings.dart';
 import '../widgets/common.dart';
@@ -374,6 +375,7 @@ class _NextUpScreenState extends State<NextUpScreen> {
                               media: item,
                               subtitle:
                                   'S${item.i('season_number')}E${item.i('episode_number')} · ${item.s('show_title') ?? ''}${left != null ? tr(" · {0} left", [left]) : ''}',
+                              badge: nextUpLabelOf(item),
                               onWatchToggle: () => _markWatched(item),
                               trailing: menu(item),
                             );
@@ -661,6 +663,7 @@ class _WideMediaTile extends StatelessWidget {
   const _WideMediaTile({
     required this.media,
     this.subtitle,
+    this.badge,
     this.trailing,
     this.progress,
     this.onTap,
@@ -669,6 +672,10 @@ class _WideMediaTile extends StatelessWidget {
 
   final Map<String, dynamic> media;
   final String? subtitle;
+
+  /// A short status such as "New season", shown as a small chip under the
+  /// title. Null for every other row, so nothing else changes.
+  final String? badge;
   final Widget? trailing;
   final double? progress;
   final VoidCallback? onTap;
@@ -745,6 +752,11 @@ class _WideMediaTile extends StatelessWidget {
                       fontSize: 13,
                     ),
                   ),
+                  if (badge != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: TagChip(label: badge!),
+                    ),
                   if (subtitle != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),

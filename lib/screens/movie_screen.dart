@@ -218,7 +218,7 @@ class _MovieBody extends StatelessWidget {
                             media.s('age_rating')!,
                           if (playCount > 0) tr("{0} plays", [playCount]),
                         ].join(' · '),
-                        style: const TextStyle(fontSize: 11, color: kMuted),
+                        style: kSecondaryText,
                       ),
                     ],
                   ),
@@ -462,10 +462,7 @@ class _MovieBody extends StatelessWidget {
                     children: companies.map((company) {
                       final id = company.i('id');
                       return ActionChip(
-                        label: Text(
-                          company.s('name') ?? '',
-                          style: const TextStyle(fontSize: 11),
-                        ),
+                        label: Text(company.s('name') ?? '', style: kInfoText),
                         onPressed: id == null
                             ? null
                             : () => openStudio(context, id, isNetwork: false),

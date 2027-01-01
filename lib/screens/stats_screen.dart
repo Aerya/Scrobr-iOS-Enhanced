@@ -283,7 +283,7 @@ class _StatCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
           ),
-          Text(label, style: const TextStyle(fontSize: 9, color: kMuted)),
+          Text(label, style: kSecondaryText),
         ],
       ),
     );
@@ -372,7 +372,7 @@ class _BarChart extends StatelessWidget {
                         child: Text(
                           values[i] > 0 ? _fmt(values[i]) : '',
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: kAxisFontSize,
                             fontWeight: FontWeight.w700,
                             color: isPeak ? Colors.white : kMuted,
                           ),
@@ -407,11 +407,8 @@ class _BarChart extends StatelessWidget {
                     height: 14,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        style: const TextStyle(fontSize: 10, color: kMuted),
-                      ),
+                      // Dense chart axis tick: allowed to stay at 11.
+                      child: Text(label, maxLines: 1, style: kAxisLabel),
                     ),
                   ),
                 ],

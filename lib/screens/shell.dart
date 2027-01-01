@@ -205,16 +205,11 @@ class _ConnectionBanner extends StatelessWidget {
                       ),
               ),
               const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  message,
-                  style: const TextStyle(fontSize: 11.5, color: kBody),
-                ),
-              ),
+              Expanded(child: Text(message, style: kBodyText)),
               if (app.sessionError != null)
                 TextButton(
                   onPressed: () => app.refresh(),
-                  child: Text(tr("Retry"), style: TextStyle(fontSize: 11)),
+                  child: Text(tr("Retry"), style: kInfoText),
                 ),
             ],
           ),

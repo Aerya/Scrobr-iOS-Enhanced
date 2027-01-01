@@ -563,11 +563,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ),
                 Text(
                   date.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 11,
+                  style: kSecondaryText.copyWith(
+                    color: date == tr("Today") ? kAccentSoft : kMuted,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.2,
-                    color: date == tr("Today") ? kAccentSoft : kMuted,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -718,38 +717,29 @@ class _HistoryTile extends StatelessWidget {
                           episode,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11, color: kMuted),
+                          style: kSecondaryText,
                         ),
                       const SizedBox(height: 4),
-                      Row(
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 4,
+                        runSpacing: 2,
                         children: [
                           const Icon(
                             Icons.schedule_rounded,
                             size: 12,
                             color: kMuted,
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            time,
-                            style: const TextStyle(fontSize: 11, color: kMuted),
-                          ),
+                          Text(time, style: kSecondaryText),
                           if (source != null &&
                               source.isNotEmpty &&
                               source != 'import' &&
-                              source != 'manual') ...[
-                            const SizedBox(width: 6),
+                              source != 'manual')
                             TagChip(label: source),
-                          ],
                           if (progress != null && progress > 0 && progress < 95)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: Text(
-                                tr("{0}% watched", [progress.round()]),
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: kMuted,
-                                ),
-                              ),
+                            Text(
+                              tr("{0}% watched", [progress.round()]),
+                              style: kSecondaryText,
                             ),
                         ],
                       ),

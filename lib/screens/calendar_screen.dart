@@ -587,11 +587,10 @@ class _DateHeader extends StatelessWidget {
                       ),
                       Text(
                         tr(_months[d.month - 1]),
-                        style: TextStyle(
-                          fontSize: 9,
+                        style: kSecondaryText.copyWith(
+                          color: isToday ? kAccentOn : kMuted,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.8,
-                          color: isToday ? kAccentOn : kMuted,
                         ),
                       ),
                     ],
@@ -614,7 +613,7 @@ class _DateHeader extends StatelessWidget {
                 ),
                 Text(
                   '$count ${count == 1 ? 'episode' : 'episodes'}',
-                  style: const TextStyle(fontSize: 11, color: kMuted),
+                  style: kSecondaryText,
                 ),
               ],
             ),
@@ -653,10 +652,9 @@ class _FollowingBadge extends StatelessWidget {
             const SizedBox(width: 4),
             Text(
               tr("Following"),
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
+              style: kSecondaryText.copyWith(
                 color: kAccentSoft,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ],

@@ -430,11 +430,7 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
                         tr(
                           "Alerts always use the phone’s current time zone. Settings → Time zone only changes how dates are displayed; exact UTC air times are converted to the phone clock automatically.",
                         ),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: kMuted,
-                          height: 1.4,
-                        ),
+                        style: kSecondaryText.copyWith(height: 1.4),
                       ),
                     ),
                   ],
@@ -552,11 +548,9 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
                   child: SingleChildScrollView(
                     child: SelectableText(
                       _logs.isEmpty ? tr("No log entries yet.") : _logs,
-                      style: const TextStyle(
+                      style: kBodyText.copyWith(
                         fontFamily: 'monospace',
-                        fontSize: 10.5,
                         height: 1.45,
-                        color: kBody,
                       ),
                     ),
                   ),
@@ -632,7 +626,7 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
                 tr(
                   "Battery optimization is on. Some Android builds delay exact alarms; the test log records whether a late alarm fired.",
                 ),
-                style: TextStyle(fontSize: 11, color: kMuted, height: 1.4),
+                style: kSecondaryText.copyWith(height: 1.4),
               ),
             ),
         ],
@@ -669,11 +663,9 @@ class _NotificationTestScreenState extends State<NotificationTestScreen> {
       padding: const EdgeInsets.only(left: 2, bottom: 8),
       child: Text(
         title.toUpperCase(),
-        style: const TextStyle(
-          fontSize: 11,
+        style: kSecondaryText.copyWith(
           fontWeight: FontWeight.w800,
           letterSpacing: 1.2,
-          color: kMuted,
         ),
       ),
     );

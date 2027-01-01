@@ -458,10 +458,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
                                 ' · ${connection.s('url')}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  color: kMuted,
-                                ),
+                                style: kSecondaryText,
                               ),
                             ],
                           ),
@@ -641,7 +638,7 @@ class _Toggle extends StatelessWidget {
   Widget build(BuildContext context) {
     Localizations.localeOf(context);
     return FilterChip(
-      label: Text(label, style: const TextStyle(fontSize: 10)),
+      label: Text(label, style: kInfoText),
       selected: value,
       onSelected: onChanged == null ? null : (v) => onChanged!(v),
     );

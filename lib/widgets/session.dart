@@ -178,14 +178,14 @@ class _ManualSessionDialogState extends State<ManualSessionDialog> {
               const SizedBox(width: 6),
               Text(
                 _playing ? tr("Playing") : tr("Paused"),
-                style: const TextStyle(fontSize: 11, color: kMuted),
+                style: kSecondaryText,
               ),
               const Spacer(),
               Text(
                 _total > 0
                     ? '${_fmt(_elapsed)} / ${_fmt(_total)}'
                     : _fmt(_elapsed),
-                style: const TextStyle(fontSize: 11, color: kMuted),
+                style: kSecondaryText,
               ),
             ],
           ),
@@ -203,7 +203,7 @@ class _ManualSessionDialogState extends State<ManualSessionDialog> {
           const SizedBox(height: 6),
           Text(
             tr("{0}% · progress syncs to Now Playing", [pct.round()]),
-            style: const TextStyle(fontSize: 10, color: kMuted),
+            style: kSecondaryText,
           ),
         ],
       ),

@@ -78,7 +78,7 @@ class AboutScreen extends StatelessWidget {
             tr(
               "Scrob is self-hosted media tracking software. This client talks to your server’s API and stores your session token locally on the device.",
             ),
-            style: TextStyle(fontSize: 11, height: 1.5, color: kMuted),
+            style: kSecondaryText.copyWith(height: 1.5),
           ),
         ],
       ),
@@ -110,7 +110,7 @@ class _AboutTile extends StatelessWidget {
         subtitle,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 11),
+        style: kInfoText,
       ),
       trailing: onTap == null
           ? null

@@ -527,7 +527,7 @@ class _AdminScreenState extends State<AdminScreen>
               ),
               subtitle: Text(
                 '${user.s('email') ?? ''}${user.b('is_admin') ? tr(" · admin") : ''}',
-                style: const TextStyle(fontSize: 10),
+                style: kInfoText,
               ),
               trailing: PopupMenuButton<String>(
                 onSelected: (value) async {
