@@ -16,6 +16,16 @@
       "versions": [
         {
           "version": "1.13.9",
+          "buildVersion": "52",
+          "date": "2027-01-01T12:29:47.290312+00:00",
+          "downloadURL": "https://github.com/Aerya/Scrobr-iOS-Enhanced/releases/download/ios-v1.13.9-build.52/Scrobr.ipa",
+          "localizedDescription": "Scrobr iOS 1.13.9 (build 52). Mise à jour du client depuis Scrobr.",
+          "size": 11234188,
+          "minOSVersion": "15.0",
+          "sha256": "f733d17afa87370c59dea91fb3836cd4b3814a73bcc82697af40617cf1006c9b"
+        },
+        {
+          "version": "1.13.9",
           "buildVersion": "51",
           "date": "2027-01-01T08:40:31.583530+00:00",
           "downloadURL": "https://github.com/Aerya/Scrobr-iOS-Enhanced/releases/download/ios-v1.13.9/Scrobr.ipa",
