@@ -18,6 +18,9 @@ jobs:
       - name: Test release version selection
         run: bash .github/scripts/release-version-test.sh
 
+      - name: Test release notes tag validation
+        run: bash .github/scripts/release-notes-tag-test.sh
+
       - name: Set up Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
