@@ -819,6 +819,8 @@ const frenchMessages = <String, String>{
   "Search Next Up": "Rechercher dans À suivre",
   "Search TMDB for movies, shows and people, or find other Scrob users.": "Recherchez des films, séries et personnalités sur TMDB, ou d’autres utilisateurs Scrob.",
   "Search by voice": "Rechercher à la voix",
+  "Voice search is unavailable. Check microphone access or keep typing.":
+      "La recherche vocale n’est pas disponible. Vérifiez l’accès au microphone ou continuez à saisir.",
   "Search history": "Rechercher dans l’historique",
   "Search movies, shows, people": "Rechercher des films, séries, personnalités",
   "Search people": "Rechercher des personnalités",

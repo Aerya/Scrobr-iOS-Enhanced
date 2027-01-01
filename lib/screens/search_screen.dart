@@ -9,14 +9,72 @@ import '../core/app_state.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
 import '../core/nav.dart';
+import '../core/theme.dart';
 import '../core/timing.dart';
 import '../l10n/strings.dart';
 import '../widgets/common.dart';
 
+/// Voice input as used by the search field. [SpeechToText] implements it;
+/// tests inject a fake so no microphone or plugin channel is touched.
+abstract class VoiceInput {
+  /// Prepares the recognizer, which may prompt for microphone access. Returns
+  /// false when voice input is unavailable or permission is denied.
+  Future<bool> initialize({void Function(String error)? onError});
+
+  Future<void> listen({required void Function(String words) onResult});
+
+  Future<void> stop();
+}
+
+/// Recognizer error codes that only mean nobody spoke: Android reports
+/// `error_no_match` and `error_speech_timeout`, and iOS reports
+/// `error_no_match`. They are not failures and must not claim that voice
+/// search is unavailable.
+bool isSilenceError(String code) {
+  final lower = code.toLowerCase();
+  return lower == 'error_no_match' || lower == 'error_speech_timeout';
+}
+
+class _SystemVoiceInput implements VoiceInput {
+  SpeechToText? _speech;
+
+  @override
+  Future<bool> initialize({void Function(String error)? onError}) async {
+    final speech = _speech ??= SpeechToText();
+    try {
+      return await speech.initialize(
+        onStatus: (_) {},
+        onError: (error) => onError?.call(error.errorMsg),
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> listen({required void Function(String words) onResult}) async {
+    await _speech?.listen(
+      onResult: (result) => onResult(result.recognizedWords),
+    );
+  }
+
+  @override
+  Future<void> stop() async {
+    try {
+      await _speech?.stop();
+    } catch (_) {
+      // The recognizer may never have been initialised.
+    }
+  }
+}
+
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key, this.initialType = 'movie'});
+  const SearchScreen({super.key, this.initialType = 'movie', this.voiceInput});
 
   final String initialType;
+
+  /// Overrides the system speech recognizer, for tests.
+  final VoiceInput? voiceInput;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -36,9 +94,11 @@ class _SearchScreenState extends State<SearchScreen> {
   String? _error;
   List<Map<String, dynamic>> _results = [];
   List<Map<String, dynamic>> _users = [];
-  final _speech = SpeechToText();
+  late final VoiceInput _speech = widget.voiceInput ?? _SystemVoiceInput();
   List<String> _recent = [];
-  bool _speechAvailable = false;
+  bool _speechReady = false;
+  bool _speechBusy = false;
+  String? _voiceNote;
 
   @override
   void initState() {
@@ -46,9 +106,6 @@ class _SearchScreenState extends State<SearchScreen> {
     _type = widget.initialType;
     _focus.requestFocus();
     _loadRecent();
-    _speech.initialize(onStatus: (_) {}, onError: (_) {}).then((available) {
-      if (mounted) setState(() => _speechAvailable = available);
-    });
     _scroll.addListener(() {
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 400) {
         _loadMore();
@@ -74,16 +131,49 @@ class _SearchScreenState extends State<SearchScreen> {
     await prefs.setStringList('scrobr_recent_searches', next);
   }
 
-  Future<void> _listen() async {
-    if (!_speechAvailable) return;
-    await _speech.listen(
-      onResult: (result) {
-        final words = result.recognizedWords;
-        _controller.text = words;
-        _controller.selection = TextSelection.collapsed(offset: words.length);
-        _query = words.trim();
-        if (_query.length >= 2) _search(reset: true);
-      },
+  /// Initialises voice input on the first tap so opening Search never asks
+  /// for the microphone; typing stays usable if it is denied.
+  Future<void> _toggleVoice() async {
+    if (_speechBusy) return;
+    _speechBusy = true;
+    try {
+      if (!_speechReady) {
+        setState(() => _voiceNote = null);
+        final available = await _speech.initialize(
+          onError: (error) {
+            if (!isSilenceError(error)) _showVoiceNote();
+          },
+        );
+        if (!mounted) return;
+        if (!available) {
+          _showVoiceNote();
+          return;
+        }
+        _speechReady = true;
+      }
+      await _speech.listen(
+        onResult: (words) {
+          if (!mounted) return;
+          setState(() => _voiceNote = null);
+          _controller.text = words;
+          _controller.selection = TextSelection.collapsed(offset: words.length);
+          _query = words.trim();
+          if (_query.length >= 2) _search(reset: true);
+        },
+      );
+    } catch (_) {
+      if (mounted) _showVoiceNote();
+    } finally {
+      _speechBusy = false;
+    }
+  }
+
+  void _showVoiceNote() {
+    if (!mounted) return;
+    setState(
+      () => _voiceNote = tr(
+        "Voice search is unavailable. Check microphone access or keep typing.",
+      ),
     );
   }
 
@@ -241,12 +331,11 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ),
         actions: [
-          if (_speechAvailable)
-            IconButton(
-              tooltip: tr("Search by voice"),
-              onPressed: _listen,
-              icon: const Icon(Icons.mic_none_rounded),
-            ),
+          IconButton(
+            tooltip: tr("Search by voice"),
+            onPressed: _toggleVoice,
+            icon: const Icon(Icons.mic_none_rounded),
+          ),
         ],
       ),
       body: Column(
@@ -264,6 +353,14 @@ class _SearchScreenState extends State<SearchScreen> {
               onSelectionChanged: (value) => _setType(value.first),
             ),
           ),
+          if (_voiceNote != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                _voiceNote!,
+                style: TextStyle(fontSize: 12, color: kMuted),
+              ),
+            ),
           Expanded(child: _buildResults()),
         ],
       ),
