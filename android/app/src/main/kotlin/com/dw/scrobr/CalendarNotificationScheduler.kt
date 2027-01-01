@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationManagerCompat
-import androidx.work.Configuration
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -32,13 +31,6 @@ object CalendarNotificationScheduler {
     private const val CATCH_UP_WINDOW_MS = 15 * 60 * 1000L
     private const val MAX_HORIZON_MS = 15L * 24 * 60 * 60 * 1000L
 
-    private fun workManager(context: Context): WorkManager {
-        if (!WorkManager.isInitialized()) {
-            WorkManager.initialize(context, Configuration.Builder().build())
-        }
-        return WorkManager.getInstance(context)
-    }
-
     fun setEnabled(context: Context, enabled: Boolean) {
         CalendarNotificationStore.prefs(context)
             .edit()
@@ -51,7 +43,7 @@ object CalendarNotificationScheduler {
         } else {
             NotificationLog.add(context, "scheduler", "feature disabled")
             cancelAllAlarms(context)
-            workManager(context).cancelUniqueWork(WORK_NAME)
+            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
         }
     }
 
@@ -64,7 +56,7 @@ object CalendarNotificationScheduler {
 
     fun scheduleNext(context: Context, append: Boolean) {
         if (!CalendarNotificationStore.enabled(context)) {
-            workManager(context).cancelUniqueWork(WORK_NAME)
+            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
             return
         }
         enqueueWork(
@@ -93,7 +85,7 @@ object CalendarNotificationScheduler {
             )
             .addTag(WORK_NAME)
             .build()
-        workManager(context).enqueueUniqueWork(WORK_NAME, policy, request)
+        WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, policy, request)
     }
 
     /**

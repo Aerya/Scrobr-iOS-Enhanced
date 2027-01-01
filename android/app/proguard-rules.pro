@@ -15,6 +15,14 @@
 # WorkManager instantiates workers reflectively.
 -keep class com.dw.scrobr.CalendarNotificationWorker { *; }
 
+# Android instantiates the manifest Application before any app code runs;
+# R8 renames or strips classes it cannot see used, so keep the class, its
+# constructor and the getter WorkManager invokes through Configuration.Provider.
+-keep class com.dw.scrobr.ScrobrApplication {
+    <init>();
+    androidx.work.Configuration getWorkManagerConfiguration();
+}
+
 # AlarmManager instantiates the manifest receiver by class name.
 -keep class com.dw.scrobr.CalendarNotificationReceiver { *; }
 

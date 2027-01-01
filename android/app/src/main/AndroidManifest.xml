@@ -10,13 +10,16 @@
          and warns on the setup screen; use HTTPS off-LAN. -->
     <application
         android:label="Scrobr"
-        android:name="${applicationName}"
+        android:name=".ScrobrApplication"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:enableOnBackInvokedCallback="true"
         android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher">
-        <!-- WorkManager is initialized on first use, not at app startup. -->
+        <!-- WorkManager is initialized on first use, not at app startup: the
+             startup provider is removed and ScrobrApplication implements
+             Configuration.Provider, so the first getInstance call (also in a
+             worker that Android starts in a cold process) configures it. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
