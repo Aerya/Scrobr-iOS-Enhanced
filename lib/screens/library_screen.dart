@@ -38,6 +38,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
   /// the next normal reset (a filter, tab or sort change), so page two does
   /// not come from the old cache and duplicate or skip rows.
   bool _freshPull = false;
+
+  /// A later page failed: the rows stay and one Retry row sits at the end.
+  /// Scrolling never retries until the user asks.
+  bool _loadMoreFailed = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -52,6 +57,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     super.initState();
     _scroll.addListener(() {
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 500) {
+        if (_loadMoreFailed) return;
         _load();
       }
     });
@@ -74,6 +80,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       _loading = true;
       if (refresh) _freshPull = true;
       if (reset && !refresh) _freshPull = false;
+      _loadMoreFailed = false;
       if (reset) {
         _page = 1;
         _totalPages = 1;
@@ -111,7 +118,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
       });
     } catch (e) {
       if (mounted && loadId == _loadId) {
-        setState(() => _error = friendlyError(e));
+        setState(() {
+          if (_items.isEmpty) {
+            _error = friendlyError(e);
+          } else {
+            _loadMoreFailed = true;
+          }
+        });
       }
     } finally {
       if (mounted && loadId == _loadId) {
@@ -311,41 +324,53 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ],
       );
     }
-    return GridView.builder(
+    return CustomScrollView(
       controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 150,
-        mainAxisSpacing: 16,
-        crossAxisSpacing: 10,
-        childAspectRatio: 0.50,
-      ),
-      itemCount: _items.length + (_loading ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (index >= _items.length) {
-          return const Center(
-            child: SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+          sliver: SliverGrid(
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 150,
+              mainAxisSpacing: 16,
+              crossAxisSpacing: 10,
+              childAspectRatio: 0.50,
             ),
-          );
-        }
-        final item = _items[index];
-        final ref = MediaRef.fromMap(item, fallbackType: _type);
-        return LayoutBuilder(
-          builder: (context, constraints) => MediaCard(
-            item: item,
-            width: constraints.maxWidth,
-            selectable: _selecting,
-            selected: _selected.contains(ref),
-            onSelect: () => setState(() {
-              if (!_selected.add(ref)) _selected.remove(ref);
-            }),
+            delegate: SliverChildBuilderDelegate((context, index) {
+              final item = _items[index];
+              final ref = MediaRef.fromMap(item, fallbackType: _type);
+              return LayoutBuilder(
+                builder: (context, constraints) => MediaCard(
+                  item: item,
+                  width: constraints.maxWidth,
+                  selectable: _selecting,
+                  selected: _selected.contains(ref),
+                  onSelect: () => setState(() {
+                    if (!_selected.add(ref)) _selected.remove(ref);
+                  }),
+                ),
+              );
+            }, childCount: _items.length),
           ),
-        );
-      },
+        ),
+        if (_loadMoreFailed)
+          SliverToBoxAdapter(child: LoadMoreErrorRow(onRetry: _load)),
+        if (_loading && !_loadMoreFailed)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            ),
+          ),
+        const SliverToBoxAdapter(child: SizedBox(height: 24)),
+      ],
     );
   }
 }

@@ -100,6 +100,11 @@ also depends on your Android permissions and Obtainium settings.
   with sort, watched/rating/list/year/genre filters, saved presets and infinite
   scrolling. Pull-to-refresh fetches fresh data and updates the short-lived
   cache; simply opening the tab still uses the cache.
+- Infinite lists (Library, Explore, Browse, search, profile media, studios,
+  history and person credits) keep the rows that already loaded when a later
+  page fails and end with one compact "Couldn't load more" row with Retry;
+  scrolling never retries by itself. First-page errors keep their full error
+  view.
 - Search across TMDB movies, shows and people, plus Scrob user search. Voice
   search hands your speech to the device's speech-recognition service, and QR
   sign-in uses the camera to read a server QR code.

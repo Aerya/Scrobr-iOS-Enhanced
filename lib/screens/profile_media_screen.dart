@@ -32,6 +32,10 @@ class _ProfileMediaScreenState extends State<ProfileMediaScreen> {
   bool _started = false;
   String? _error;
 
+  /// A later page failed: the rows stay and one Retry row sits at the end.
+  /// Scrolling never retries until the user asks.
+  bool _loadMoreFailed = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -46,6 +50,7 @@ class _ProfileMediaScreenState extends State<ProfileMediaScreen> {
     super.initState();
     _scroll.addListener(() {
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 500) {
+        if (_loadMoreFailed) return;
         _load();
       }
     });
@@ -62,6 +67,7 @@ class _ProfileMediaScreenState extends State<ProfileMediaScreen> {
     if (!reset && _page > _totalPages) return;
     setState(() {
       _loading = true;
+      _loadMoreFailed = false;
       if (reset) {
         _page = 1;
         _totalPages = 1;
@@ -81,7 +87,15 @@ class _ProfileMediaScreenState extends State<ProfileMediaScreen> {
         _page += 1;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e));
+      if (mounted) {
+        setState(() {
+          if (_items.isEmpty) {
+            _error = friendlyError(e);
+          } else {
+            _loadMoreFailed = true;
+          }
+        });
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -122,33 +136,45 @@ class _ProfileMediaScreenState extends State<ProfileMediaScreen> {
     if (_items.isEmpty) {
       return ListView(children: [EmptyState(title: tr("Nothing here yet"))]);
     }
-    return GridView.builder(
+    return CustomScrollView(
       controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 150,
-        mainAxisSpacing: 16,
-        crossAxisSpacing: 10,
-        childAspectRatio: 0.50,
-      ),
-      itemCount: _items.length + (_loading ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (index >= _items.length) {
-          return const Center(
-            child: SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          sliver: SliverGrid(
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 150,
+              mainAxisSpacing: 16,
+              crossAxisSpacing: 10,
+              childAspectRatio: 0.50,
             ),
-          );
-        }
-        final item = _asMedia(_items[index]);
-        return LayoutBuilder(
-          builder: (context, constraints) =>
-              MediaCard(item: item, width: constraints.maxWidth),
-        );
-      },
+            delegate: SliverChildBuilderDelegate((context, index) {
+              final item = _asMedia(_items[index]);
+              return LayoutBuilder(
+                builder: (context, constraints) =>
+                    MediaCard(item: item, width: constraints.maxWidth),
+              );
+            }, childCount: _items.length),
+          ),
+        ),
+        if (_loadMoreFailed)
+          SliverToBoxAdapter(child: LoadMoreErrorRow(onRetry: _load)),
+        if (_loading && !_loadMoreFailed)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            ),
+          ),
+        const SliverToBoxAdapter(child: SizedBox(height: 24)),
+      ],
     );
   }
 }

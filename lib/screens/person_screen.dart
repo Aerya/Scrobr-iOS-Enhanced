@@ -207,20 +207,14 @@ class _PersonScreenState extends State<PersonScreen> {
           if (_credits.length < _totalCredits)
             Padding(
               padding: const EdgeInsets.all(16),
-              child: FilledButton.tonal(
-                onPressed: _loading ? null : _load,
-                child: Text(
-                  _loading ? tr("Loading…") : tr("Load more credits"),
-                ),
-              ),
-            ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                _error!,
-                style: const TextStyle(color: kDanger, fontSize: 11),
-              ),
+              child: _error != null
+                  ? LoadMoreErrorRow(onRetry: _load, loading: _loading)
+                  : FilledButton.tonal(
+                      onPressed: _loading ? null : _load,
+                      child: Text(
+                        _loading ? tr("Loading…") : tr("Load more credits"),
+                      ),
+                    ),
             ),
         ],
       ),

@@ -228,6 +228,7 @@ const frenchMessages = <String, String>{
   "Could not load sync status: {0}":
       "Impossible de charger l’état de synchronisation : {0}",
   "Could not load trailer: {0}": "Impossible de charger la bande-annonce : {0}",
+  "Couldn't load more": "Impossible de charger la suite",
   "Could not load your Up Next": "Impossible de charger les épisodes à suivre",
   "Could not mark season: {0}": "Impossible de marquer la saison : {0}",
   "Could not mark show: {0}": "Impossible de marquer la série : {0}",
