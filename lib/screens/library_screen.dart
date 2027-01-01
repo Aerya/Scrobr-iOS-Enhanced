@@ -34,6 +34,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
   bool _started = false;
   String? _error;
 
+  /// After a pull every further page is fetched from the server too, until
+  /// the next normal reset (a filter, tab or sort change), so page two does
+  /// not come from the old cache and duplicate or skip rows.
+  bool _freshPull = false;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -59,13 +63,17 @@ class _LibraryScreenState extends State<LibraryScreen> {
     super.dispose();
   }
 
-  Future<void> _load({bool reset = false}) async {
+  /// [refresh] is a user pull: it bypasses the response cache, fetches the
+  /// first page from the server and stores that fresh result.
+  Future<void> _load({bool reset = false, bool refresh = false}) async {
     if (!reset && (_loading || _page > _totalPages)) return;
     final loadId = ++_loadId;
     final page = reset ? 1 : _page;
     final type = _type;
     setState(() {
       _loading = true;
+      if (refresh) _freshPull = true;
+      if (reset && !refresh) _freshPull = false;
       if (reset) {
         _page = 1;
         _totalPages = 1;
@@ -90,7 +98,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       final result = await app.get(
         type == 'movie' ? '/media' : '/shows',
         query,
-        libraryCacheTtl,
+        _freshPull ? Duration.zero : libraryCacheTtl,
       );
       if (!mounted || loadId != _loadId) return;
       final data = asMap(result);
@@ -269,7 +277,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             ),
           Expanded(
             child: RefreshIndicator(
-              onRefresh: () => _load(reset: true),
+              onRefresh: () => _load(reset: true, refresh: true),
               child: _buildBody(),
             ),
           ),

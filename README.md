@@ -98,7 +98,8 @@ also depends on your Android permissions and Obtainium settings.
   2.41 view preferences can also include only dropped titles or exclude them.
 - Optional Library tab (off by default; enable in Settings) for movies and shows
   with sort, watched/rating/list/year/genre filters, saved presets and infinite
-  scrolling.
+  scrolling. Pull-to-refresh fetches fresh data and updates the short-lived
+  cache; simply opening the tab still uses the cache.
 - Search across TMDB movies, shows and people, plus Scrob user search. Voice
   search hands your speech to the device's speech-recognition service, and QR
   sign-in uses the camera to read a server QR code.
@@ -144,7 +145,8 @@ also depends on your Android permissions and Obtainium settings.
   plays, log a rewatch or choose a date and time in the app's time zone.
   Turn on One-click watched to log a first play immediately.
 - Lists (watchlist, private/friends/public), create/edit/delete, per-list
-  sorting and add/remove toggles with membership checks.
+  sorting and add/remove toggles with membership checks. Pull-to-refresh
+  bypasses the response cache and stores the fresh lists.
 - Profiles with follow/unfollow, top rated and recently watched rows with
   paginated “see all” pages, stats charts (watch time, activity, ratings,
   weekdays, genres) and public profiles.
