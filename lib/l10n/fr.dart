@@ -36,7 +36,7 @@ const frenchMessages = <String, String>{
   "Account created. Check your email if validation is on.":
       "Compte créé. Consultez vos e-mails si une validation est requise.",
   "Account email": "Adresse e-mail du compte",
-  "Account settings, connections and integrations need a password login. You can still browse, track and use the web UI.": "Les paramètres du compte, connexions et intégrations nécessitent une connexion par mot de passe. Vous pouvez toujours parcourir les contenus, les suivre et utiliser l’interface web.",
+  "Account settings, connections, integrations and data export need a password login. You can still browse, track and use the web UI.": "Les paramètres du compte, connexions, intégrations et l’export des données nécessitent une connexion par mot de passe. Vous pouvez toujours parcourir les contenus, les suivre et utiliser l’interface web.",
   "Accounts": "Comptes",
   "Action": "Action",
   "Action & Adventure": "Action et aventure",
@@ -158,6 +158,7 @@ const frenchMessages = <String, String>{
   "Collect or follow a show, or mark an episode watched, and its upcoming episodes will appear here.": "Ajoutez une série à votre collection, suivez-la ou marquez un épisode comme vu pour afficher ses prochaines diffusions ici.",
   "Collect season": "Ajouter la saison à la collection",
   "Collected": "Dans la collection",
+  "Collected on": "Date d’ajout à la collection",
   "Collection": "Collection",
   "Comedy": "Comédie",
   "Comment": "Commentaire",
@@ -228,6 +229,7 @@ const frenchMessages = <String, String>{
   "Could not load sync status: {0}":
       "Impossible de charger l’état de synchronisation : {0}",
   "Could not load trailer: {0}": "Impossible de charger la bande-annonce : {0}",
+  "Couldn't load more": "Impossible de charger la suite",
   "Could not load your Up Next": "Impossible de charger les épisodes à suivre",
   "Could not mark season: {0}": "Impossible de marquer la saison : {0}",
   "Could not mark show: {0}": "Impossible de marquer la série : {0}",
@@ -591,6 +593,7 @@ const frenchMessages = <String, String>{
   "New episode": "Nouvel épisode",
   "New list": "Nouvelle liste",
   "New password": "Nouveau mot de passe",
+  "New season": "Nouvelle saison",
   "News": "Actualités",
   "Next Up": "À suivre",
   "Next real releases": "Prochaines sorties réelles",
@@ -614,6 +617,8 @@ const frenchMessages = <String, String>{
   "No matching settings": "Aucun paramètre correspondant",
   "No media servers connected": "Aucun serveur multimédia connecté",
   "No movies saved": "Aucun film enregistré",
+  "Couldn't refresh. Showing saved titles.":
+      "Actualisation impossible. Titres enregistrés affichés.",
   "No overview available.": "Aucun synopsis disponible.",
   "No profile available": "Aucun profil disponible",
   "No progress to show": "Aucune progression à afficher",
@@ -674,6 +679,7 @@ const frenchMessages = <String, String>{
   "People": "Personnalités",
   "Person": "Personnalité",
   "Person not found": "Personnalité introuvable",
+  "Pick a date": "Choisir une date",
   "Phone time zone": "Fuseau horaire du téléphone",
   "Phone time zone follows the device automatically. Picking a zone only changes how Scrobr displays timestamps.": "Le fuseau horaire du téléphone suit automatiquement celui de l’appareil. Choisir un fuseau modifie uniquement l’affichage des dates dans Scrobr.",
   "Pick": "Suggestion",
@@ -832,6 +838,7 @@ const frenchMessages = <String, String>{
   "Search users": "Rechercher des utilisateurs",
   "Season": "Saison",
   "Season comments": "Commentaires sur la saison",
+  "Season finale": "Finale de saison",
   "Season marked unwatched": "Saison marquée comme non vue",
   "Season marked watched": "Saison marquée comme vue",
   "Season options": "Options de la saison",
@@ -887,6 +894,8 @@ const frenchMessages = <String, String>{
   "Shuffle Next Up": "Mélanger À suivre",
   "Sign in": "Se connecter",
   "Sign in to another Scrob account": "Se connecter à un autre compte Scrob",
+  "Sign in with a password to export":
+      "Connectez-vous avec un mot de passe pour exporter",
   "Sign in with an admin account to use these tools.":
       "Connectez-vous avec un compte administrateur pour utiliser ces outils.",
   "Sign out": "Se déconnecter",
@@ -1188,4 +1197,12 @@ const frenchMessages = <String, String>{
   "Dune: Part Two · 2h 46m · 8.5 · Watched 12 Mar 2026":
       "Dune : deuxième partie · 2 h 46 · 8,5 · Vu le 12 mars 2026",
   "0123456789 ½ ¼ 1/2 → — ? ¿ & @": "0123456789 ½ ¼ 1/2 → — ? ¿ & @",
+  "A queued watch was rejected by the server and removed.": "Un visionnage en attente a été refusé par le serveur et a été retiré de la file.",
+  "{0} queued watches were rejected by the server and removed.": "{0} visionnages en attente ont été refusés par le serveur et ont été retirés de la file.",
+  "Delete {0} entries?": "Supprimer {0} entrées ?",
+  "Change date": "Changer la date",
+  "Changing dates needs Scrob 2.45 or later.":
+      "Le changement de date nécessite Scrob 2.45 ou une version ultérieure.",
+  "Changed the date of {0} entries": "{0} entrées modifiées",
+  "Changed the date of {0} of {1} entries": "{0} entrées modifiées sur {1}",
 };

@@ -1,7 +1,6 @@
 package com.dw.scrobr
 
 import android.content.Context
-import androidx.work.Configuration
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -11,28 +10,19 @@ import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
 /**
- * Owns the single backup chain. WorkManager is initialized here, on demand,
- * rather than through the global startup provider.
+ * Owns the single backup chain. WorkManager is initialized on demand by
+ * [WorkManager.getInstance] through [ScrobrApplication], not by the startup
+ * provider.
  */
 object BackupScheduler {
     private const val PREFS = "FlutterSharedPreferences"
     private const val WORK_NAME = "scrobr_backup_chain"
 
-    private fun workManager(context: Context): WorkManager {
-        if (!WorkManager.isInitialized()) {
-            WorkManager.initialize(
-                context,
-                Configuration.Builder().build(),
-            )
-        }
-        return WorkManager.getInstance(context)
-    }
-
     fun scheduleNext(context: Context, append: Boolean) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val frequency = prefs.getString("flutter.scrobr_backup_frequency", "off") ?: "off"
         if (frequency == "off" || frequency.isEmpty()) {
-            workManager(context).cancelUniqueWork(WORK_NAME)
+            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
             return
         }
 
@@ -49,7 +39,7 @@ object BackupScheduler {
             .addTag(WORK_NAME)
             .build()
 
-        workManager(context).enqueueUniqueWork(
+        WorkManager.getInstance(context).enqueueUniqueWork(
             WORK_NAME,
             if (append) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE,
             request,
@@ -65,7 +55,7 @@ object BackupScheduler {
             )
             .addTag(WORK_NAME)
             .build()
-        workManager(context).enqueueUniqueWork(
+        WorkManager.getInstance(context).enqueueUniqueWork(
             WORK_NAME,
             ExistingWorkPolicy.REPLACE,
             request,

@@ -8,6 +8,7 @@ import '../core/format.dart';
 import '../core/friendly_error.dart';
 import '../core/history_scope.dart';
 import '../core/nav.dart';
+import '../core/season_collect.dart';
 import '../core/theme.dart';
 import '../l10n/strings.dart';
 import '../widgets/comments.dart';
@@ -178,7 +179,7 @@ class _ShowBody extends StatelessWidget {
                               tr("{0} episodes", [
                                 season.i('episode_count') ?? 0,
                               ]),
-                              style: const TextStyle(fontSize: 11),
+                              style: kInfoText,
                             ),
                             onChanged: (on) => setSheet(() {
                               final number = season.i('season_number');
@@ -235,18 +236,28 @@ class _ShowBody extends StatelessWidget {
     final app = ScrobScope.of(context);
     final ids = (result['seasons'] as List).cast<int>();
     final watched = result['watched'] == true;
+    // The season numbers shown (and selected) follow the order on screen.
+    final order = data.selectedOrder ?? data.detail.s('episode_order');
     try {
       for (final seasonNumber in ids) {
         if (watched) {
-          await app.post('/history/season', {
-            'series_tmdb_id': showId,
-            'season_number': seasonNumber,
-          });
+          await app.post(
+            '/history/season',
+            seasonCollectBody(
+              seriesTmdbId: showId,
+              seasonNumber: seasonNumber,
+              episodeOrder: order,
+            ),
+          );
         } else {
-          await app.delete('/history/season', {
-            'series_tmdb_id': showId,
-            'season_number': seasonNumber,
-          });
+          await app.delete(
+            '/history/season',
+            seasonUncollectQuery(
+              seriesTmdbId: showId,
+              seasonNumber: seasonNumber,
+              episodeOrder: order,
+            ),
+          );
         }
       }
       app.bumpHistory();
@@ -429,7 +440,7 @@ class _ShowBody extends StatelessWidget {
                             return ActionChip(
                               label: Text(
                                 network.s('name') ?? '',
-                                style: const TextStyle(fontSize: 10),
+                                style: kInfoText,
                               ),
                               onPressed: id == null
                                   ? null
@@ -477,8 +488,7 @@ class _ShowBody extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     tr("Rewatch in progress"),
-                    style: TextStyle(
-                      fontSize: 11,
+                    style: kSecondaryText.copyWith(
                       color: kAmber.withValues(alpha: 0.9),
                     ),
                   ),
@@ -612,7 +622,7 @@ class _ShowBody extends StatelessWidget {
                     icon: const Icon(Icons.swap_vert_rounded, size: 16),
                     label: Text(
                       show.s('episode_order_label') ?? tr("Episode order"),
-                      style: const TextStyle(fontSize: 11),
+                      style: kInfoText,
                     ),
                   ),
               ],
@@ -696,7 +706,7 @@ class _ShowBody extends StatelessWidget {
                                   ? ' · ${yearOf(season.s('air_date'))}'
                                   : '',
                             ]),
-                            style: const TextStyle(fontSize: 10, color: kMuted),
+                            style: kSecondaryText,
                           ),
                           const SizedBox(height: 6),
                           ProgressBar(value: pct, height: 4),

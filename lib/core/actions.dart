@@ -5,8 +5,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/strings.dart';
 import 'allo_typography.dart';
 import 'app_state.dart';
+import 'collect_date.dart';
 import 'format.dart';
 import 'friendly_error.dart';
+import 'season_collect.dart';
 import 'theme.dart';
 import 'watch_sync.dart';
 
@@ -94,6 +96,10 @@ Future<bool> toggleWatched(
   final type = media.s('type') ?? 'movie';
   final watched = target ?? !media.b('watched');
   final watchBody = watchBodyFor({...media, 'type': type});
+  // Plays removed by an unwatch, read before deleting so Undo can restore
+  // each one at its own date. Null when the history could not be read: then
+  // Undo is not offered at all rather than restoring the wrong plays.
+  List<Map<String, dynamic>>? removedPlays;
   try {
     if (watched) {
       final body = watchBody;
@@ -112,6 +118,7 @@ Future<bool> toggleWatched(
       final id = media.i('id');
       final tmdb = media.i('tmdb_id');
       if (id == null && tmdb == null) return false;
+      removedPlays = await _playsForUnwatch(app, media, type);
       await app.delete('/history/item', {
         if (id != null) 'id': id,
         if (id == null && tmdb != null) 'tmdb_id': tmdb,
@@ -124,9 +131,18 @@ Future<bool> toggleWatched(
       app.bumpHistory();
     }
     HapticFeedback.selectionClick();
-    if (!watched && watchBody != null) {
+    final restoreBodies =
+        watchBody == null || removedPlays == null || removedPlays.isEmpty
+        ? null
+        : _restoreBodies(watchBody, removedPlays);
+    if (!watched && restoreBodies != null) {
       showUndoSnack(context, tr("Marked as unwatched"), () async {
-        await app.post('/history', watchBody);
+        // Every removed play comes back, at its own date when it had one.
+        // A play with no known date is sent with an explicit null so the
+        // server keeps it unknown instead of filing it as today.
+        for (final body in restoreBodies) {
+          await app.post('/history', body);
+        }
         app.bumpHistory();
         if (type == 'movie') {
           final tmdb = media.i('tmdb_id');
@@ -199,10 +215,7 @@ Future<bool> openRatingDialog(
               label: value.toStringAsFixed(1),
               onChanged: (v) => setState(() => value = v),
             ),
-            Text(
-              tr("0 removes the rating"),
-              style: TextStyle(fontSize: 11, color: kMuted),
-            ),
+            Text(tr("0 removes the rating"), style: kSecondaryText),
           ],
         ),
         actions: [
@@ -333,7 +346,7 @@ Future<bool> addToListDialog(
                                 [list.i('item_count') ?? 0],
                               )
                             : tr("{0} items", [list.i('item_count') ?? 0]),
-                        style: const TextStyle(fontSize: 11),
+                        style: kInfoText,
                       ),
                       trailing: already
                           ? const Icon(
@@ -416,7 +429,13 @@ Future<bool> toggleCollect(
           'tmdb_id': media.i('tmdb_id'),
         });
       } else {
-        await app.post('/media/collect-show', {'tmdb_id': media.i('tmdb_id')});
+        final pick = await pickCollectedOn(context);
+        if (pick is CollectedCancelled) return false;
+        if (!context.mounted) return false;
+        await app.post('/media/collect-show', {
+          'tmdb_id': media.i('tmdb_id'),
+          'collected_at': ?collectedAtValue(pick),
+        });
       }
       // The calendar's candidate list is collection-driven; force a recompute
       // so a newly collected show appears without waiting for the daily cache.
@@ -436,9 +455,13 @@ Future<bool> toggleCollect(
       });
       showSnack(context, tr("Removed from library"));
     } else {
+      final pick = await pickCollectedOn(context);
+      if (pick is CollectedCancelled) return false;
+      if (!context.mounted) return false;
       await app.post('/media/collect', {
         'tmdb_id': media.i('tmdb_id'),
         'media_type': type,
+        'collected_at': ?collectedAtValue(pick),
       });
       showSnack(context, tr("Added to library"));
     }
@@ -452,13 +475,18 @@ Future<bool> toggleCollect(
 Future<bool> markSeasonWatched(
   BuildContext context,
   int showTmdbId,
-  int seasonNumber,
-) async {
+  int seasonNumber, {
+  String? episodeOrder,
+}) async {
   try {
-    await ScrobScope.read(context).post('/history/season', {
-      'series_tmdb_id': showTmdbId,
-      'season_number': seasonNumber,
-    });
+    await ScrobScope.read(context).post(
+      '/history/season',
+      seasonCollectBody(
+        seriesTmdbId: showTmdbId,
+        seasonNumber: seasonNumber,
+        episodeOrder: episodeOrder,
+      ),
+    );
     ScrobScope.read(context).bumpHistory();
     showSnack(context, tr("Season marked watched"));
     return true;
@@ -471,13 +499,18 @@ Future<bool> markSeasonWatched(
 Future<bool> unmarkSeasonWatched(
   BuildContext context,
   int showTmdbId,
-  int seasonNumber,
-) async {
+  int seasonNumber, {
+  String? episodeOrder,
+}) async {
   try {
-    await ScrobScope.read(context).delete('/history/season', {
-      'series_tmdb_id': showTmdbId,
-      'season_number': seasonNumber,
-    });
+    await ScrobScope.read(context).delete(
+      '/history/season',
+      seasonUncollectQuery(
+        seriesTmdbId: showTmdbId,
+        seasonNumber: seasonNumber,
+        episodeOrder: episodeOrder,
+      ),
+    );
     ScrobScope.read(context).bumpHistory();
     showSnack(context, tr("Season marked unwatched"));
     return true;
@@ -522,9 +555,11 @@ Future<bool> toggleRewatch(
   try {
     if (running) {
       await app.delete('/history/rewatch', {'series_tmdb_id': showTmdbId});
+      app.bumpHistory();
       showSnack(context, tr("Rewatch cancelled"));
     } else {
       await app.post('/history/rewatch', null, {'series_tmdb_id': showTmdbId});
+      app.bumpHistory();
       showSnack(context, tr("Rewatch started"));
     }
     return true;
@@ -548,13 +583,17 @@ Future<bool> toggleDrop(
   try {
     if (dropped) {
       await app.delete(path, body);
+      app.bumpHistory();
       showUndoSnack(context, tr("Removed from dropped"), () async {
         await app.post(path, body);
+        app.bumpHistory();
       });
     } else {
       await app.post(path, body);
+      app.bumpHistory();
       showUndoSnack(context, tr("Dropped"), () async {
         await app.delete(path, body);
+        app.bumpHistory();
       });
     }
     return true;
@@ -609,4 +648,43 @@ Set<int> _intSet(dynamic value) {
     for (final item in value)
       if (asInt(item) != null) asInt(item)!,
   };
+}
+
+/// The plays an unwatch is about to remove, read from against the history
+/// endpoint before deleting. Returns null when the history cannot be read:
+/// the caller then does not offer Undo, so nothing is restored blindly.
+Future<List<Map<String, dynamic>>?> _playsForUnwatch(
+  AppState app,
+  Map<String, dynamic> media,
+  String type,
+) async {
+  final query = {
+    'media_type': type,
+    if (media.i('tmdb_id') != null) 'tmdb_id': media.i('tmdb_id'),
+    if (media.i('tmdb_id') == null && media.i('id') != null)
+      'media_id': media.i('id'),
+    if (media.i('show_tmdb_id') != null)
+      'series_tmdb_id': media.i('show_tmdb_id'),
+  };
+  try {
+    final data = asMap(await app.get('/history/item-events', query));
+    return data.maps('events');
+  } catch (_) {
+    return null;
+  }
+}
+
+/// One POST body per removed play, carrying its original watched_at so Undo
+/// puts the plays back on the days they happened. A play with no date stays
+/// without one: the server reads an explicit null as "unknown date", while
+/// an omitted value would be filed as now. `force` lets plays that lie inside
+/// the server's duplicate window be recorded again instead of 409.
+List<Map<String, dynamic>> _restoreBodies(
+  Map<String, dynamic> watchBody,
+  List<Map<String, dynamic>> plays,
+) {
+  return [
+    for (final play in plays)
+      {...watchBody, 'watched_at': play.s('watched_at'), 'force': true},
+  ];
 }

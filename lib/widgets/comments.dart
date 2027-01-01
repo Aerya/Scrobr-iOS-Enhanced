@@ -230,7 +230,7 @@ class _CommentsSectionState extends State<CommentsSection> {
               TextButton.icon(
                 onPressed: () => _compose(),
                 icon: const Icon(Icons.add_comment_outlined, size: 15),
-                label: Text(tr("Comment"), style: TextStyle(fontSize: 11)),
+                label: Text(tr("Comment"), style: kInfoText),
               ),
             ],
           ),
@@ -246,7 +246,7 @@ class _CommentsSectionState extends State<CommentsSection> {
               if (snapshot.hasError) {
                 return Text(
                   tr("Comments unavailable: {0}", [snapshot.error]),
-                  style: const TextStyle(fontSize: 11, color: kMuted),
+                  style: kSecondaryText,
                 );
               }
               final comments = snapshot.data ?? const [];
@@ -295,10 +295,7 @@ class _CommentsSectionState extends State<CommentsSection> {
                             ),
                             Text(
                               fmtDate(comment.s('created_at')),
-                              style: const TextStyle(
-                                fontSize: 9,
-                                color: kMuted,
-                              ),
+                              style: kSecondaryText,
                             ),
                             if (own)
                               PopupMenuButton<String>(
@@ -330,7 +327,7 @@ class _CommentsSectionState extends State<CommentsSection> {
                             onPressed: () => setState(() => _revealed.add(id)),
                             child: Text(
                               tr("Spoiler — tap to reveal"),
-                              style: TextStyle(fontSize: 11),
+                              style: kInfoText,
                             ),
                           )
                         else

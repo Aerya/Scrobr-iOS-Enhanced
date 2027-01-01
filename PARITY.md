@@ -13,16 +13,16 @@ On iOS, account changes also clear local release reminders and the shared calend
 | Web area | Android |
 | --- | --- |
 | `/login`, `/register`, `/forgot-password` | First-run server URL verification, password login with localized show/hide controls and visible checkbox feedback, TOTP/backup-code challenge, registration, reset email; `AutofillGroup` hints |
-| `/` dashboard | Swipeable Shows/Movies Home, Next Up with optimistic next-episode advancement, watch queue, per-tab sorting, custom shortcuts, optional Dashboard with synced section order and visibility and Next Up hero actions |
+| `/` dashboard | Swipeable Shows/Movies Home with cached rows kept on a failed refresh, Next Up with optimistic next-episode advancement, watch queue (permanent rejections dropped one at a time with a single notice), per-tab sorting, custom shortcuts, optional Dashboard with synced section order and visibility and Next Up hero actions |
 | `/discover`, `/movies`, `/shows` | Progressive Discover rows with cached first pages and native Explore with Popular/Top Rated/Trending plus per-page grid/list preferences, genre, year, rating, watch, list and my-rating filters |
 | `/search` | Movies, shows, people |
-| `/trending/movies`, `/trending/shows` | Native browse pages |
+| `/trending/movies`, `/trending/shows` | Native browse pages. Every infinite list keeps its loaded rows when a later page fails and ends with one compact "Couldn't load more" row with Retry; scrolling never retries by itself |
 | Grouped episodes | Screen reader actions to expand and collapse history groups |
 | Media cards | Screen reader support for navigation, selection, ratings, watched status and available actions. Mark watched has a 48 × 48 logical pixel tap target. |
-| `/history`, `/continue-watching` | Native with filters, manual scrobble, delete, session clear |
+| `/history`, `/continue-watching` | Native with filters, manual scrobble, delete (single and bulk with confirmation), bulk change date on Scrob 2.45+, session clear |
 | `/next-up` | Native, hidden Next Up toggle and synced grid/list preference |
 | `/calendar` | Native day range, provider-specific episode reminders, Unicode title matching |
-| `/lists`, `/list/{id}` | Native CRUD, add/remove toggle, reorder, privacy, per-list sorting |
+| `/lists`, `/list/{id}` | Native CRUD, add/remove toggle, reorder, privacy, per-list sorting; edits bump the list revision other screens refresh on |
 | `/profile`, `/profile/{id}` | Native stats, follow, avatar upload/removal, top-rated/recent “see all”, language/genre profile fields |
 | `/stats` | Native watch time, activity, ratings, weekdays, genres |
 | `/progress`, `/dropped` | Native |
@@ -43,6 +43,7 @@ On iOS, account changes also clear local release reminders and the shared calend
 | Mark watched through an episode | Confirms the cutoff and uses individual episode writes, including on older servers | Regular seasons only. Episodes without confirmed air dates are skipped |
 | Explore and Home | Dropped-title filters, section order and visibility, Next Up actions and grid/list preferences | Requires account settings from Scrob 2.41+ |
 | Movie and episode plays | One-click watched preference, play dates, rewatches and custom timestamps | Servers without this preference retain direct watch toggles |
+| Collection | Adding a movie or show opens a "Collected on" sheet with "Today" (no `collected_at`; the server uses now) and "Pick a date"; a picked day is sent as local noon expressed in UTC on `POST /media/collect` and `/media/collect-show`, and picking today behaves like Today. Dismissing the sheet or cancelling the picker sends nothing | Removing from the library sends no date |
 | Spoilers | Configure unwatched episode titles, summaries, stills, ratings, runtime and comments in Settings. Reveal on the episode page. | The controls appear when the account exposes spoiler preferences. Android system notifications remain separate. |
 | Connections | Device approvals, Silo connections on Scrob 2.45+ (library selection, skipping unmatched titles) and optional skipping of unmatched titles on Plex, Jellyfin, Emby and Silo | Link new connections |
 
@@ -75,6 +76,12 @@ widgets also fall back to the public TMDB/TVDB URL if the proxy fails.
   by the next export or app start; the newest copy is kept for the share
   target that may still be reading it. Only `scrob-export-*.zip` and
   `scrob_backup_*.bak` copies are ever deleted.
+- Export needs a password session: the proxy's `/api/proxy/export/data`
+  checks the session token only, so an API key never reaches the route. The
+  export tile lives in the Account section, which API-key sessions do not see;
+  the API-key card says data export needs a password login, and the export
+  guard in the settings screen refuses an API-key session before any request
+  is sent. A 401 never signs the user out.
 - Native import: `.zip` picker → `POST /export/import`.
 - On 2.43.2, new Scrob exports include dropped shows and movies. Android
   requests watched-data import, which also restores those entries when present.

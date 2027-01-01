@@ -71,6 +71,10 @@ class _BrowseScreenState extends State<BrowseScreen> {
   bool _started = false;
   String? _error;
 
+  /// A later page failed: the rows stay and one Retry row sits at the end.
+  /// Scrolling never retries until the user asks.
+  bool _loadMoreFailed = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -85,6 +89,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
     super.initState();
     _scroll.addListener(() {
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 500) {
+        if (_loadMoreFailed) return;
         _load();
       }
     });
@@ -101,6 +106,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
     if (!reset && (widget.singlePage || _page > _totalPages)) return;
     setState(() {
       _loading = true;
+      _loadMoreFailed = false;
       if (reset) {
         _page = 1;
         _totalPages = 1;
@@ -142,7 +148,15 @@ class _BrowseScreenState extends State<BrowseScreen> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e));
+      if (mounted) {
+        setState(() {
+          if (_items.isEmpty) {
+            _error = friendlyError(e);
+          } else {
+            _loadMoreFailed = true;
+          }
+        });
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -208,6 +222,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
             sliver: grid,
           ),
+          if (_loadMoreFailed)
+            SliverToBoxAdapter(child: LoadMoreErrorRow(onRetry: _load)),
         ],
       );
     }
@@ -218,6 +234,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
           sliver: grid,
         ),
+        if (_loadMoreFailed)
+          SliverToBoxAdapter(child: LoadMoreErrorRow(onRetry: _load)),
       ],
     );
   }

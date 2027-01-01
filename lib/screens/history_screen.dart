@@ -3,16 +3,19 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart' hide Text;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/actions.dart';
 import '../core/allo_typography.dart';
 import '../core/app_state.dart';
 import '../core/app_time.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
+import '../core/history_events.dart';
 import '../core/history_scope.dart';
 import '../core/nav.dart';
 import '../core/theme.dart';
 import '../l10n/strings.dart';
 import '../widgets/common.dart';
+import '../widgets/past_time_picker.dart';
 import '../widgets/swipe_pages.dart';
 
 void openScopedHistory(BuildContext context, HistoryScope scope) {
@@ -41,6 +44,10 @@ class _Feed {
   bool loading = false;
   bool started = false;
   String? error;
+
+  /// A later page failed: the rows stay and one Retry row sits at the end.
+  /// Scrolling never retries until the user asks.
+  bool loadMoreFailed = false;
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
@@ -66,6 +73,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         if (!feed.scroll.hasClients) return;
         final position = feed.scroll.position;
         if (position.pixels > position.maxScrollExtent - 500) {
+          if (feed.loadMoreFailed) return;
           _load(type);
         }
       });
@@ -111,6 +119,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     feed.started = true;
     setState(() {
       feed.loading = true;
+      feed.loadMoreFailed = false;
       if (reset) {
         feed.page = 1;
         feed.totalPages = 1;
@@ -143,7 +152,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
         feed.page += 1;
       });
     } catch (e) {
-      if (mounted) setState(() => feed.error = friendlyError(e));
+      if (mounted) {
+        setState(() {
+          if (feed.events.isEmpty) {
+            feed.error = friendlyError(e);
+          } else {
+            feed.loadMoreFailed = true;
+          }
+        });
+      }
     } finally {
       if (mounted) {
         setState(() => feed.loading = false);
@@ -188,9 +205,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
   void _reload() => _invalidateAll();
 
   Future<void> _deleteEvent(int id) async {
+    final app = ScrobScope.read(context);
     try {
-      await ScrobScope.of(context).delete('/history/event/$id');
-      _reload();
+      await app.delete('/history/event/$id');
+      app.bumpHistory();
+      if (mounted) _reload();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -207,30 +226,80 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Future<void> _deleteSelected() async {
     final ids = _selected.toList();
     if (ids.isEmpty) return;
-    final app = ScrobScope.of(context);
-    setState(() {
-      _selecting = false;
-      _selected.clear();
-    });
-    var deleted = 0;
-    for (final id in ids) {
-      try {
-        await app.delete('/history/event/$id');
-        deleted++;
-      } catch (_) {
-        // Keep deleting the rest; report the partial count below.
-      }
-    }
+    final ok = await confirmAction(
+      context,
+      title: tr("Delete {0} entries?", [ids.length]),
+      message: tr("This cannot be undone."),
+      confirmLabel: 'Delete',
+    );
+    if (!ok || !mounted) return;
+    final app = ScrobScope.read(context);
+    final result = await deleteHistoryEvents(app, ids);
     if (!mounted) return;
+    if (result.deleted > 0) app.bumpHistory();
+    setState(() {
+      if (result.failed.isEmpty) {
+        _selecting = false;
+        _selected.clear();
+      } else {
+        // Keep the entries that could not be deleted selected so the user
+        // can retry just those.
+        _selected
+          ..clear()
+          ..addAll(result.failed);
+      }
+    });
     _reload();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          deleted == ids.length
-              ? tr("Deleted {0} entries", [deleted])
-              : tr("Deleted {0} of {1} entries", [deleted, ids.length]),
+          result.failed.isEmpty
+              ? tr("Deleted {0} entries", [result.deleted])
+              : tr("Deleted {0} of {1} entries", [
+                  result.deleted,
+                  result.total,
+                ]),
         ),
       ),
+    );
+  }
+
+  /// Moves the selected entries to one new date and time, chosen with the
+  /// app's usual date/time pickers. Only servers from Scrob 2.45 have the
+  /// bulk redate endpoint; older ones change nothing and say so.
+  Future<void> _changeSelectedDate() async {
+    final ids = _selected.toList();
+    if (ids.isEmpty) return;
+    final when = await pickPastDateTime(context);
+    if (!mounted || when == null) return;
+    final app = ScrobScope.read(context);
+    final result = await redateHistoryEvents(app, ids, when);
+    if (!mounted) return;
+    if (result.unsupported) {
+      showSnack(context, tr("Changing dates needs Scrob 2.45 or later."));
+      return;
+    }
+    if (result.updated > 0) app.bumpHistory();
+    setState(() {
+      if (result.failed.isEmpty) {
+        _selecting = false;
+        _selected.clear();
+      } else {
+        // Keep the entries that could not be moved selected for a retry.
+        _selected
+          ..clear()
+          ..addAll(result.failed);
+      }
+    });
+    _reload();
+    showSnack(
+      context,
+      result.failed.isEmpty
+          ? tr("Changed the date of {0} entries", [result.updated])
+          : tr("Changed the date of {0} of {1} entries", [
+              result.updated,
+              result.total,
+            ]),
     );
   }
 
@@ -272,6 +341,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         final tmdb = media.i('tmdb_id');
         if (tmdb != null) app.noteMovieWatched(tmdb, false);
       }
+      app.bumpHistory();
       _reload();
     } catch (e) {
       if (mounted) {
@@ -340,6 +410,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 children: [
                   Text(tr("{0} selected", [_selected.length])),
                   const Spacer(),
+                  TextButton(
+                    onPressed: _selected.isEmpty ? null : _changeSelectedDate,
+                    child: Text(tr("Change date")),
+                  ),
                   TextButton(
                     onPressed: _selected.isEmpty ? null : _deleteSelected,
                     child: Text(tr("Delete")),
@@ -489,11 +563,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ),
                 Text(
                   date.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 11,
+                  style: kSecondaryText.copyWith(
+                    color: date == tr("Today") ? kAccentSoft : kMuted,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.2,
-                    color: date == tr("Today") ? kAccentSoft : kMuted,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -541,6 +614,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
         ),
       );
+    }
+    if (feed.loadMoreFailed) {
+      children.add(LoadMoreErrorRow(onRetry: () => _load(type)));
     }
     return RefreshIndicator(
       onRefresh: () => _load(type, reset: true),
@@ -641,38 +717,29 @@ class _HistoryTile extends StatelessWidget {
                           episode,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11, color: kMuted),
+                          style: kSecondaryText,
                         ),
                       const SizedBox(height: 4),
-                      Row(
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 4,
+                        runSpacing: 2,
                         children: [
                           const Icon(
                             Icons.schedule_rounded,
                             size: 12,
                             color: kMuted,
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            time,
-                            style: const TextStyle(fontSize: 11, color: kMuted),
-                          ),
+                          Text(time, style: kSecondaryText),
                           if (source != null &&
                               source.isNotEmpty &&
                               source != 'import' &&
-                              source != 'manual') ...[
-                            const SizedBox(width: 6),
+                              source != 'manual')
                             TagChip(label: source),
-                          ],
                           if (progress != null && progress > 0 && progress < 95)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: Text(
-                                tr("{0}% watched", [progress.round()]),
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: kMuted,
-                                ),
-                              ),
+                            Text(
+                              tr("{0}% watched", [progress.round()]),
+                              style: kSecondaryText,
                             ),
                         ],
                       ),

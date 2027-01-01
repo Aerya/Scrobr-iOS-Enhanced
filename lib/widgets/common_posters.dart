@@ -51,7 +51,7 @@ class Poster extends StatelessWidget {
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 11, color: kMuted),
+                    style: kSecondaryText,
                   ),
                 ],
               ],
@@ -196,6 +196,10 @@ class MediaCard extends StatelessWidget {
     final title = isEpisode && showTitle.isNotEmpty ? showTitle : rawTitle;
     final year = yearOf(item.s('release_date') ?? item.s('first_air_date'));
     final rating = display.d('tmdb_rating');
+    // Next Up items carry a short status from the server ("New season",
+    // "Season finale"); it joins the existing secondary line and is part of
+    // the card's spoken label. Anything else stays quiet.
+    final upNextLabel = isEpisode ? nextUpLabelOf(item) : null;
 
     String subtitle = '';
     if (isEpisode) {
@@ -203,7 +207,11 @@ class MediaCard extends StatelessWidget {
         if (item.i('season_number') != null) 'S${item.i('season_number')}',
         if (item.i('episode_number') != null) 'E${item.i('episode_number')}',
       ].join();
-      subtitle = [se, rawTitle].where((e) => e.isNotEmpty).join(' · ');
+      subtitle = [
+        se,
+        ?upNextLabel,
+        rawTitle,
+      ].where((e) => e.isNotEmpty).join(' · ');
     } else if (isPerson) {
       subtitle = item.s('known_for_department') ?? tr("Person");
     } else {
@@ -237,6 +245,7 @@ class MediaCard extends StatelessWidget {
       label: [
         title,
         if (subtitle.isNotEmpty) subtitle,
+        if (upNextLabel != null && !subtitle.contains(upNextLabel)) upNextLabel,
         if (rating != null && rating > 0 && !isPerson)
           tr("Rating {0}", [fmtRating(rating)]),
         if (watched && !isPerson) tr("Watched"),
@@ -291,8 +300,7 @@ class MediaCard extends StatelessWidget {
                               const SizedBox(width: 2),
                               Text(
                                 fmtRating(rating),
-                                style: const TextStyle(
-                                  fontSize: 10,
+                                style: kInfoText.copyWith(
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -391,7 +399,7 @@ class MediaCard extends StatelessWidget {
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, color: kMuted),
+                    style: kSecondaryText,
                   ),
                 ),
             ],

@@ -34,6 +34,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
   bool _started = false;
   String? _error;
 
+  /// After a pull every further page is fetched from the server too, until
+  /// the next normal reset (a filter, tab or sort change), so page two does
+  /// not come from the old cache and duplicate or skip rows.
+  bool _freshPull = false;
+
+  /// A later page failed: the rows stay and one Retry row sits at the end.
+  /// Scrolling never retries until the user asks.
+  bool _loadMoreFailed = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -48,6 +57,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     super.initState();
     _scroll.addListener(() {
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 500) {
+        if (_loadMoreFailed) return;
         _load();
       }
     });
@@ -59,13 +69,18 @@ class _LibraryScreenState extends State<LibraryScreen> {
     super.dispose();
   }
 
-  Future<void> _load({bool reset = false}) async {
+  /// [refresh] is a user pull: it bypasses the response cache, fetches the
+  /// first page from the server and stores that fresh result.
+  Future<void> _load({bool reset = false, bool refresh = false}) async {
     if (!reset && (_loading || _page > _totalPages)) return;
     final loadId = ++_loadId;
     final page = reset ? 1 : _page;
     final type = _type;
     setState(() {
       _loading = true;
+      if (refresh) _freshPull = true;
+      if (reset && !refresh) _freshPull = false;
+      _loadMoreFailed = false;
       if (reset) {
         _page = 1;
         _totalPages = 1;
@@ -90,7 +105,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       final result = await app.get(
         type == 'movie' ? '/media' : '/shows',
         query,
-        libraryCacheTtl,
+        _freshPull ? Duration.zero : libraryCacheTtl,
       );
       if (!mounted || loadId != _loadId) return;
       final data = asMap(result);
@@ -103,7 +118,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
       });
     } catch (e) {
       if (mounted && loadId == _loadId) {
-        setState(() => _error = friendlyError(e));
+        setState(() {
+          if (_items.isEmpty) {
+            _error = friendlyError(e);
+          } else {
+            _loadMoreFailed = true;
+          }
+        });
       }
     } finally {
       if (mounted && loadId == _loadId) {
@@ -269,7 +290,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             ),
           Expanded(
             child: RefreshIndicator(
-              onRefresh: () => _load(reset: true),
+              onRefresh: () => _load(reset: true, refresh: true),
               child: _buildBody(),
             ),
           ),
@@ -303,41 +324,53 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ],
       );
     }
-    return GridView.builder(
+    return CustomScrollView(
       controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 150,
-        mainAxisSpacing: 16,
-        crossAxisSpacing: 10,
-        childAspectRatio: 0.50,
-      ),
-      itemCount: _items.length + (_loading ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (index >= _items.length) {
-          return const Center(
-            child: SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+          sliver: SliverGrid(
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 150,
+              mainAxisSpacing: 16,
+              crossAxisSpacing: 10,
+              childAspectRatio: 0.50,
             ),
-          );
-        }
-        final item = _items[index];
-        final ref = MediaRef.fromMap(item, fallbackType: _type);
-        return LayoutBuilder(
-          builder: (context, constraints) => MediaCard(
-            item: item,
-            width: constraints.maxWidth,
-            selectable: _selecting,
-            selected: _selected.contains(ref),
-            onSelect: () => setState(() {
-              if (!_selected.add(ref)) _selected.remove(ref);
-            }),
+            delegate: SliverChildBuilderDelegate((context, index) {
+              final item = _items[index];
+              final ref = MediaRef.fromMap(item, fallbackType: _type);
+              return LayoutBuilder(
+                builder: (context, constraints) => MediaCard(
+                  item: item,
+                  width: constraints.maxWidth,
+                  selectable: _selecting,
+                  selected: _selected.contains(ref),
+                  onSelect: () => setState(() {
+                    if (!_selected.add(ref)) _selected.remove(ref);
+                  }),
+                ),
+              );
+            }, childCount: _items.length),
           ),
-        );
-      },
+        ),
+        if (_loadMoreFailed)
+          SliverToBoxAdapter(child: LoadMoreErrorRow(onRetry: _load)),
+        if (_loading && !_loadMoreFailed)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            ),
+          ),
+        const SliverToBoxAdapter(child: SizedBox(height: 24)),
+      ],
     );
   }
 }
@@ -596,10 +629,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                 runSpacing: 2,
                 children: _saved.map((saved) {
                   return InputChip(
-                    label: Text(
-                      saved.s('name') ?? '',
-                      style: const TextStyle(fontSize: 11),
-                    ),
+                    label: Text(saved.s('name') ?? '', style: kInfoText),
                     onPressed: () {
                       final next = _valueFromParams(asMap(saved['params']));
                       setState(() {
@@ -621,10 +651,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               child: TextButton.icon(
                 onPressed: _saveCurrent,
                 icon: const Icon(Icons.bookmark_add_outlined, size: 16),
-                label: Text(
-                  tr("Save current filters"),
-                  style: TextStyle(fontSize: 11),
-                ),
+                label: Text(tr("Save current filters"), style: kInfoText),
               ),
             ),
             const SizedBox(height: 8),
@@ -741,7 +768,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               children: _genres
                   .map(
                     (g) => FilterChip(
-                      label: Text(tr(g), style: const TextStyle(fontSize: 11)),
+                      label: Text(tr(g), style: kInfoText),
                       selected: _value.genres.contains(g),
                       onSelected: (on) {
                         final next = {..._value.genres};

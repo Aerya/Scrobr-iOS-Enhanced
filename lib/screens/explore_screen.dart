@@ -35,6 +35,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
   bool _started = false;
   String? _error;
 
+  /// A later page failed: the rows stay and one Retry row sits at the end.
+  /// Scrolling never retries until the user asks.
+  bool _loadMoreFailed = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -49,6 +53,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     super.initState();
     _scroll.addListener(() {
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 500) {
+        if (_loadMoreFailed) return;
         _load();
       }
     });
@@ -66,6 +71,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final page = reset ? 1 : _page;
     setState(() {
       _loading = true;
+      _loadMoreFailed = false;
       if (reset) {
         _page = 1;
         _totalPages = 1;
@@ -96,7 +102,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
       });
     } catch (e) {
       if (mounted && loadId == _loadId) {
-        setState(() => _error = friendlyError(e));
+        setState(() {
+          if (_items.isEmpty) {
+            _error = friendlyError(e);
+          } else {
+            _loadMoreFailed = true;
+          }
+        });
       }
     } finally {
       if (mounted && loadId == _loadId) {
@@ -175,10 +187,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   'trending': tr("Trending"),
                 }.entries) ...[
                   ChoiceChip(
-                    label: Text(
-                      entry.value,
-                      style: const TextStyle(fontSize: 11),
-                    ),
+                    label: Text(entry.value, style: kInfoText),
                     selected: _category == entry.key,
                     onSelected: (_) => _setCategory(entry.key),
                   ),
@@ -197,7 +206,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       _filters.summary(_type),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 10, color: kMuted),
+                      style: kSecondaryText,
                     ),
                   ),
                   TextButton(
@@ -205,7 +214,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       setState(() => _filters = const _ExploreFilters());
                       _load(reset: true);
                     },
-                    child: Text(tr("Clear"), style: TextStyle(fontSize: 10)),
+                    child: Text(tr("Clear"), style: kInfoText),
                   ),
                 ],
               ),
@@ -239,18 +248,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
     return RefreshIndicator(
       onRefresh: () => _load(reset: true),
-      child:
-          listViewFor(
+      child: CustomScrollView(
+        controller: _scroll,
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          if (listViewFor(
             ScrobScope.of(context).settings,
             _type == 'movie' ? 'movies' : 'shows',
-          )
-          ? ListView.builder(
-              controller: _scroll,
-              physics: const AlwaysScrollableScrollPhysics(),
-              itemCount: _items.length + (_loading ? 1 : 0),
-              itemBuilder: (context, index) {
-                if (index >= _items.length)
-                  return const Center(child: CircularProgressIndicator());
+          ))
+            SliverList(
+              delegate: SliverChildBuilderDelegate((context, index) {
                 final item = _items[index];
                 final title = item.s('title') ?? item.s('name') ?? '';
                 final poster = ScrobScope.of(context)
@@ -271,36 +278,38 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   ),
                   onTap: () => openMedia(context, item),
                 );
-              },
+              }, childCount: _items.length),
             )
-          : GridView.builder(
-              controller: _scroll,
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 150,
-                mainAxisSpacing: 16,
-                crossAxisSpacing: 10,
-                childAspectRatio: 0.50,
-              ),
-              itemCount: _items.length + (_loading ? 1 : 0),
-              itemBuilder: (context, index) {
-                if (index >= _items.length) {
-                  return const Center(
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              sliver: SliverGrid(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 150,
+                  mainAxisSpacing: 16,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 0.50,
+                ),
+                delegate: SliverChildBuilderDelegate((context, index) {
+                  final item = _items[index];
+                  return LayoutBuilder(
+                    builder: (context, constraints) =>
+                        MediaCard(item: item, width: constraints.maxWidth),
                   );
-                }
-                final item = _items[index];
-                return LayoutBuilder(
-                  builder: (context, constraints) =>
-                      MediaCard(item: item, width: constraints.maxWidth),
-                );
-              },
+                }, childCount: _items.length),
+              ),
             ),
+          if (_loadMoreFailed)
+            SliverToBoxAdapter(child: LoadMoreErrorRow(onRetry: _load)),
+          if (_loading && !_loadMoreFailed)
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -542,7 +551,7 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
               runSpacing: 2,
               children: _genresList.map((genre) {
                 return FilterChip(
-                  label: Text(tr(genre), style: const TextStyle(fontSize: 11)),
+                  label: Text(tr(genre), style: kInfoText),
                   selected: _genres.contains(genre),
                   onSelected: (on) => setState(() {
                     on ? _genres.add(genre) : _genres.remove(genre);

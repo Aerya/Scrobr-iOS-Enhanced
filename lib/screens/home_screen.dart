@@ -15,9 +15,11 @@ import '../core/dashboard.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
 import '../core/home_shortcuts.dart';
+import '../core/home_refresh.dart';
 import '../core/home_sort.dart';
 import '../core/movie_shelf.dart';
 import '../core/nav.dart';
+import '../core/next_up_label.dart';
 import '../core/theme.dart';
 import '../core/watch_sync.dart';
 import '../l10n/strings.dart';
@@ -44,11 +46,20 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Map<String, dynamic>> _shows = const [];
   List<Map<String, dynamic>> _progress = const [];
   List<Map<String, dynamic>> _movies = const [];
+  // Ids contributed by each movie source on the last successful load, so a
+  // partial refresh can keep exactly the failed source's rows.
+  Set<int> _watchlistMovieIds = const {};
+  Set<int> _followingMovieIds = const {};
+  // Whether those id sets came from a cache that stored them. When unknown
+  // (an older cache), a partial refresh keeps every previous row the fresh
+  // answer does not already contain.
+  bool _movieSourceIdsKnown = false;
   bool _showsLoaded = false;
   bool _moviesLoaded = false;
   Object? _showsError;
   Object? _moviesError;
   bool _cacheRead = false;
+  Future<void>? _cacheReadDone;
   int _seenHistoryRevision = -1;
   int _seenFollowingRevision = -1;
   int _seenListRevision = -1;
@@ -70,7 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final app = ScrobScope.of(context);
     if (!_cacheRead) {
       _cacheRead = true;
-      _readCache(app);
+      _cacheReadDone = _readCache(app);
     }
     var needsReload = false;
     if (_seenHistoryRevision < 0) {
@@ -118,6 +129,11 @@ class _HomeScreenState extends State<HomeScreen> {
               if (int.tryParse(entry.key) != null && entry.value is String)
                 int.parse(entry.key): entry.value as String,
           };
+          final watchlistIds = _intSet(cached['watchlistMovieIds']);
+          final followingIds = _intSet(cached['followingMovieIds']);
+          _watchlistMovieIds = watchlistIds ?? const {};
+          _followingMovieIds = followingIds ?? const {};
+          _movieSourceIdsKnown = watchlistIds != null && followingIds != null;
           _moviesLoaded = true;
         }
         _showSort = homeSortFromId(
@@ -160,9 +176,16 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// Watchlist rows for Home's Movies tab. A failed request throws so the
+  /// caller can keep what it already showed; a missing watchlist list is a
+  /// genuine "no watchlist yet" answer and returns empty.
   Future<List<Map<String, dynamic>>> _watchlistEntries(AppState app) async {
     final data = await app.tryGet('/lists');
-    if (data == null) return const [];
+    if (data == null) {
+      throw Exception(
+        tr("Couldn't load your saved titles. Pull down to try again."),
+      );
+    }
     Map<String, dynamic>? watchlist;
     for (final list in asMaps(asMap(data)['lists'])) {
       if (list.b('is_watchlist')) {
@@ -173,7 +196,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final id = watchlist?.i('id');
     if (id == null) return const [];
     final detail = await app.tryGet('/lists/$id');
-    if (detail == null) return const [];
+    if (detail == null) {
+      throw Exception(
+        tr("Couldn't load your saved titles. Pull down to try again."),
+      );
+    }
     return asMaps(asMap(detail)['items']);
   }
 
@@ -192,13 +219,28 @@ class _HomeScreenState extends State<HomeScreen> {
       if (results.every((result) => result == null)) {
         throw Exception(tr("Could not load your Up Next"));
       }
-      final shows = asMaps(asMap(results[0])['next_up']);
-      final progress = asMaps(asMap(results[1])['shows']);
-      _shows = shows;
-      _progress = progress;
+      // A failed progress part keeps the counts it already had; a good one
+      // replaces them, even with an empty list.
+      _progress = rowsOnRefresh(
+        previous: _progress,
+        fresh: results[1] == null
+            ? _progress
+            : asMaps(asMap(results[1])['shows']),
+        failed: results[1] == null,
+      );
+      if (results[0] == null) {
+        // A failed Next Up request is an error even when the progress part
+        // answered: the screen shows the note over the rows it already had,
+        // or the error view when there are none, never "You are all caught
+        // up".
+        throw Exception(tr("Could not load your Up Next"));
+      }
+      _shows = asMaps(asMap(results[0])['next_up'])
+          .map(tagNextUpLabel)
+          .toList();
       _showsLoaded = true;
       _showOverrides.clear();
-      _saveCache(_showsCacheKey(app), {'shows': shows, 'progress': progress});
+      _saveCache(_showsCacheKey(app), {'shows': _shows, 'progress': _progress});
       if (mounted) setState(() {});
     } catch (e) {
       _showsError = e;
@@ -210,12 +252,31 @@ class _HomeScreenState extends State<HomeScreen> {
     final app = ScrobScope.of(context);
     _moviesError = null;
     try {
+      // The cache may still be loading on a cold start; wait for it so the
+      // rows it restores are the "previous" rows a partial refresh keeps.
+      await _cacheReadDone;
       // Start both list requests together. The Following list usually has its
       // id cached, so this is normally one detail request per source.
+      var watchlistFailed = false;
+      var followingFailed = false;
       final results = await Future.wait([
-        _watchlistEntries(app),
-        app.followingItems().catchError((_) => <Map<String, dynamic>>[]),
+        _watchlistEntries(app).catchError((_) {
+          watchlistFailed = true;
+          return <Map<String, dynamic>>[];
+        }),
+        app.followingItems().catchError((_) {
+          followingFailed = true;
+          return <Map<String, dynamic>>[];
+        }),
       ]);
+      // A request that failed must not be read as "this source is empty":
+      // neither source answered, so the rows already shown (and its cache)
+      // stay exactly as they were.
+      if (watchlistFailed && followingFailed) {
+        throw Exception(
+          tr("Couldn't load your saved titles. Pull down to try again."),
+        );
+      }
       final watchlist = asMaps(results[0]);
       final following = asMaps(results[1]);
       final movies = buildMovieRows(
@@ -235,18 +296,70 @@ class _HomeScreenState extends State<HomeScreen> {
           addedAt[id] = date;
         }
       }
-      _movies = movies;
-      _showAddedAt = addedAt;
+      // One part failed and the other worked: show the new rows of the part
+      // that answered and keep the rows that came from the part that failed.
+      if (watchlistFailed || followingFailed) {
+        // Read what is on screen now: the cache may have arrived after this
+        // request started.
+        final previousMovies = _movies;
+        final previousAddedAt = _showAddedAt;
+        final freshIds = <int?>{
+          for (final entry in movies) asMap(entry['media']).i('tmdb_id'),
+        };
+        // Which rows belonged to the failed part. Without that information
+        // (an older cache) keep every previous row the fresh answer lacks.
+        final failedIds = <int>{
+          if (watchlistFailed) ..._watchlistMovieIds,
+          if (followingFailed) ..._followingMovieIds,
+        };
+        final kept = previousMovies.where((entry) {
+          final id = asMap(entry['media']).i('tmdb_id');
+          if (freshIds.contains(id)) return false;
+          return !_movieSourceIdsKnown || failedIds.contains(id);
+        }).toList();
+        _movies = [...movies, ...kept];
+        if (!watchlistFailed) _watchlistMovieIds = _movieIds(watchlist);
+        if (!followingFailed) _followingMovieIds = _movieIds(following);
+        // Only a partial refresh remembers what it could not replace.
+        _showAddedAt = {...previousAddedAt, ...addedAt};
+      } else {
+        _movies = movies;
+        _watchlistMovieIds = _movieIds(watchlist);
+        _followingMovieIds = _movieIds(following);
+        // A full success is the truth: removed titles do not stay forever.
+        _showAddedAt = addedAt;
+      }
+      _movieSourceIdsKnown = true;
       _moviesLoaded = true;
       _saveCache(_moviesCacheKey(app), {
-        'movies': movies,
-        'showAddedAt': addedAt,
+        'movies': _movies,
+        'showAddedAt': _showAddedAt,
+        'watchlistMovieIds': _watchlistMovieIds.toList(),
+        'followingMovieIds': _followingMovieIds.toList(),
       });
       if (mounted) setState(() {});
     } catch (e) {
       _moviesError = e;
       if (mounted) setState(() {});
     }
+  }
+
+  /// Movie ids in one source's entries (watchlist or following).
+  Set<int> _movieIds(List<Map<String, dynamic>> entries) => {
+    for (final entry in entries)
+      if (asMap(entry['media']).s('type') == 'movie' &&
+          asMap(entry['media']).i('tmdb_id') != null)
+        asMap(entry['media']).i('tmdb_id')!,
+  };
+
+  /// Reads a persisted list of movie ids; null when the cache never stored
+  /// it (an older cache) or it is corrupt.
+  static Set<int>? _intSet(dynamic raw) {
+    if (raw is! List) return null;
+    return {
+      for (final value in raw)
+        if (value is int) value,
+    };
   }
 
   Future<void> _ensureShowRatings() async {
@@ -399,7 +512,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) {
       setState(() {
         _showOverrides[showId] = {
-          ...item,
+          ...withoutNextUpLabel(item),
           'type': 'episode',
           'season_number': season,
           'episode_number': episode + 1,
@@ -417,14 +530,15 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_undoneShows.remove(showId)) return;
       setState(() {
         // Null means the series has no next episode, so remove the row then.
-        _showOverrides[showId] = next;
+        // A next episode found here has no server status of its own.
+        _showOverrides[showId] = next == null ? null : withoutNextUpLabel(next);
       });
     } catch (_) {
       if (!mounted) return;
       if (_undoneShows.remove(showId)) return;
       setState(() {
         _showOverrides[showId] = {
-          ...item,
+          ...withoutNextUpLabel(item),
           'episode_name': tr("Could not load next episode"),
           'title': tr("Could not load next episode"),
           'tmdb_id': null,
@@ -442,7 +556,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (showId == null || season == null || episode == null) return null;
 
     Map<String, dynamic> merge(Map<String, dynamic> next) => {
-      ...item,
+      ...withoutNextUpLabel(item),
       ...next,
       'type': 'episode',
       'show_tmdb_id': showId,
@@ -478,6 +592,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     return null;
   }
+
+  /// The Next Up row as the server last sent it. After a check, the row now
+  /// points at the following episode (or at a placeholder while it is looked
+  /// up); the server's status belonged to the episode before it.
+  Map<String, dynamic> _upNextRow(Map<String, dynamic> item) =>
+      item.b('_loading') ? item : keepNextUpLabelFor(item);
 
   bool _isAired(Map<String, dynamic> episode) {
     final airDate = DateTime.tryParse(episode.s('air_date') ?? '');
@@ -684,6 +804,24 @@ class _HomeScreenState extends State<HomeScreen> {
                     onRetry: app.flushWatchQueue,
                     onDetails: () => showWatchSyncSheet(context),
                   ),
+                if (app.rejectedWatches.isNotEmpty)
+                  RejectedWatchNotice(
+                    message:
+                        AppState.watchRejectedMessage(
+                          app.rejectedWatches.length,
+                        ) ??
+                        '',
+                    onDismiss: app.dismissRejectedWatches,
+                    onRetry: () {
+                      final requeued = app.retryRejectedWatches();
+                      if (requeued > 0 && mounted) {
+                        showSnack(
+                          context,
+                          tr("{0} watched item(s) queued again", [requeued]),
+                        );
+                      }
+                    },
+                  ),
                 Expanded(
                   child: SwipePages(
                     index: _tab == 'shows' ? 0 : 1,
@@ -795,12 +933,16 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!_showsLoaded && _shows.isEmpty) {
       return const LoadingView();
     }
+    final note = _showsError == null
+        ? null
+        : _StaleNote(message: tr("Couldn't refresh. Showing saved titles."));
     if (_shows.isEmpty) {
-      return _EmptyUpNext(
+      final empty = _EmptyUpNext(
         title: tr("You are all caught up"),
         body: tr("Start a show and its next episode will appear here."),
         icon: Icons.play_circle_outline_rounded,
       );
+      return _withNote(note, empty);
     }
     final progress = {
       for (final show in _progress)
@@ -813,7 +955,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final override = _showOverrides[showId];
         if (override != null) visibleShows.add(override);
       } else {
-        visibleShows.add(item);
+        visibleShows.add(_upNextRow(item));
       }
     }
     if (visibleShows.isEmpty) {
@@ -831,7 +973,7 @@ class _HomeScreenState extends State<HomeScreen> {
       addedAt: _showAddedAt,
       randomSeed: _randomSeed,
     );
-    return ListView.separated(
+    final list = ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 24),
       itemCount: ordered.length,
@@ -851,6 +993,7 @@ class _HomeScreenState extends State<HomeScreen> {
           posterUrl: ScrobScope.of(context)
               .imageUrl(posterPathFor(item), size: 'w185'),
           episodeCode: code,
+          statusLabel: item.b('_loading') ? null : nextUpLabelOf(item),
           subtitle:
               item.b('_loading') ||
                   EpisodeSpoilers(
@@ -871,6 +1014,7 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       },
     );
+    return _withNote(note, list);
   }
 
   Widget _buildMovies() {
@@ -880,6 +1024,9 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_moviesError != null && _movies.isEmpty) {
       return ErrorView(message: friendlyError(_moviesError), onRetry: _reload);
     }
+    final note = _moviesError == null
+        ? null
+        : _StaleNote(message: tr("Couldn't refresh. Showing saved titles."));
     final app = ScrobScope.of(context);
     final movies = _movies.where((entry) {
       final media = asMap(entry['media']);
@@ -890,17 +1037,36 @@ class _HomeScreenState extends State<HomeScreen> {
           !media.b('watched');
     }).toList();
     if (movies.isEmpty) {
-      return _EmptyUpNext(
+      final empty = _EmptyUpNext(
         title: tr("No movies saved"),
         body: tr("Add a movie to your watchlist or follow it to see it here."),
         icon: Icons.movie_outlined,
       );
+      return _withNote(note, empty);
     }
     final ordered = sortMovies(
       movies,
       sort: _movieSort,
       randomSeed: _randomSeed,
     );
+    final grid = _movieGrid(ordered);
+    return _withNote(note, grid);
+  }
+
+  /// The quiet note sits above the scrollable content, so it never covers a
+  /// row, and the content keeps its pull-to-refresh.
+  Widget _withNote(Widget? note, Widget child) {
+    if (note == null) return child;
+    return Column(
+      children: [
+        note,
+        Expanded(child: child),
+      ],
+    );
+  }
+
+  Widget _movieGrid(List<Map<String, dynamic>> ordered) {
+    final app = ScrobScope.of(context);
     return GridView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
@@ -926,6 +1092,40 @@ class _HomeScreenState extends State<HomeScreen> {
           onCheck: () => _markMovieWatched(entry),
         );
       },
+    );
+  }
+}
+
+/// One quiet line above the cached rows when the refresh failed. The rows
+/// stay visible underneath; pull-to-refresh tries again.
+class _StaleNote extends StatelessWidget {
+  const _StaleNote({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    Localizations.localeOf(context);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: kSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: kBorder),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_off_rounded, size: 16, color: kMuted),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(fontSize: 12, color: kMuted),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -980,6 +1180,60 @@ class _SyncErrorBanner extends StatelessWidget {
             ),
           ),
           TextButton(onPressed: onRetry, child: Text(tr("Retry"))),
+        ],
+      ),
+    );
+  }
+}
+
+/// One dismissible notice when the server permanently rejected queued
+/// watches. The rejected items are already dropped from the queue; the user
+/// is told once, can queue them again (for example after fixing the title on
+/// another server), or dismiss the notice.
+@visibleForTesting
+class RejectedWatchNotice extends StatelessWidget {
+  const RejectedWatchNotice({
+    super.key,
+    required this.message,
+    required this.onDismiss,
+    this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onDismiss;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    Localizations.localeOf(context);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+      decoration: BoxDecoration(
+        color: kDanger.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: kDanger.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline_rounded, size: 18, color: kDanger),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, color: kBody),
+            ),
+          ),
+          if (onRetry != null)
+            TextButton(onPressed: onRetry, child: Text(tr("Retry"))),
+          IconButton(
+            tooltip: tr("Dismiss"),
+            iconSize: 18,
+            onPressed: onDismiss,
+            icon: const Icon(Icons.close_rounded),
+          ),
         ],
       ),
     );
@@ -1139,10 +1393,8 @@ class _Shortcuts extends StatelessWidget {
                           fit: BoxFit.scaleDown,
                           child: Text(
                             items[i].$3,
-                            style: const TextStyle(
-                              fontSize: 11,
+                            style: kBodyText.copyWith(
                               fontWeight: FontWeight.w700,
-                              color: kBody,
                             ),
                           ),
                         ),

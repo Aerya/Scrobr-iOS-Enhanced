@@ -30,6 +30,10 @@ class _ListsState extends AppState {
     Object? body,
     Map<String, dynamic>? query,
   ]) async => {'id': 99};
+
+  // The real bump clears the response cache, which needs init()'s prefs.
+  @override
+  void bumpLists() => listRevision++;
 }
 
 Future<_ListsState> _open(WidgetTester tester) async {

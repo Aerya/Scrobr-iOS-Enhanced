@@ -148,17 +148,11 @@ class _RequestsScreenState extends State<RequestsScreen> {
                                   ),
                                   Text(
                                     '${request.s('media_type')} · ${user.s('display_name') ?? user.s('username') ?? ''}',
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      color: kMuted,
-                                    ),
+                                    style: kSecondaryText,
                                   ),
                                   Text(
                                     fmtDate(request.s('created_at')),
-                                    style: const TextStyle(
-                                      fontSize: 9,
-                                      color: kMuted,
-                                    ),
+                                    style: kSecondaryText,
                                   ),
                                 ],
                               ),

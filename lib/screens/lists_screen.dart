@@ -32,9 +32,11 @@ class _ListsScreenState extends State<ListsScreen> {
     _future ??= _load();
   }
 
-  Future<List<Map<String, dynamic>>> _load() async {
+  /// [refresh] is a user pull: it bypasses the response cache, fetches from
+  /// the server and stores that fresh result.
+  Future<List<Map<String, dynamic>>> _load({bool refresh = false}) async {
     final app = ScrobScope.read(context);
-    const ttl = listCacheTtl;
+    final ttl = refresh ? Duration.zero : listCacheTtl;
     if (_tab == 'mine') {
       final data = asMap(await app.get('/lists', null, ttl));
       return data.maps('lists');
@@ -98,6 +100,7 @@ class _ListsScreenState extends State<ListsScreen> {
         // Keep going; report the partial count.
       }
     }
+    if (deleted > 0) app.bumpLists();
     _reload();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -164,6 +167,7 @@ class _ListsScreenState extends State<ListsScreen> {
         if (!mounted) return;
         final job = asMap(await app.get('/lists/import/jobs/$jobId'));
         if (listImportFinished(job)) {
+          app.bumpLists();
           _reload();
           if (!mounted) return;
           ScaffoldMessenger.of(context)
@@ -251,9 +255,12 @@ class _ListsScreenState extends State<ListsScreen> {
       description.dispose();
       return;
     }
+    // Read before the await: the screen may be gone when the response lands,
+    // and a created list must still refresh the other screens.
+    final app = ScrobScope.read(context);
     try {
       final list = asMap(
-        await ScrobScope.of(context).post('/lists', {
+        await app.post('/lists', {
           'name': name.text.trim(),
           'description': description.text.trim().isEmpty
               ? null
@@ -261,9 +268,12 @@ class _ListsScreenState extends State<ListsScreen> {
           'privacy_level': privacy,
         }),
       );
-      _reload();
-      if (mounted && list.i('id') != null) {
-        pushScreen(context, ListDetailScreen(listId: list.i('id')!));
+      if (mounted) _reload();
+      if (list.i('id') != null) {
+        app.bumpLists();
+        if (mounted) {
+          pushScreen(context, ListDetailScreen(listId: list.i('id')!));
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -383,7 +393,9 @@ class _ListsScreenState extends State<ListsScreen> {
                 }
                 return RefreshIndicator(
                   onRefresh: () async {
-                    _reload();
+                    setState(() {
+                      _future = _load(refresh: true);
+                    });
                     await _future;
                   },
                   child: ListView.separated(
@@ -441,10 +453,15 @@ class _ListsScreenState extends State<ListsScreen> {
                                 ),
                               );
                               if (ok != true) return;
+                              if (!context.mounted) return;
+                              // Read before the await: the row may be gone
+                              // when the delete lands, and other screens
+                              // still need the bump.
+                              final app = ScrobScope.read(context);
                               try {
-                                await ScrobScope.of(context)
-                                    .delete('/lists/$id');
-                                _reload();
+                                await app.delete('/lists/$id');
+                                app.bumpLists();
+                                if (mounted) _reload();
                                 if (!mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(content: Text(tr("List deleted"))),
@@ -605,7 +622,7 @@ class _ListEntry extends StatelessWidget {
                     if (showOwner && list.s('username') != null)
                       Text(
                         '@${list.s('username')}',
-                        style: TextStyle(fontSize: 11, color: kAccentSoft),
+                        style: kSecondaryText.copyWith(color: kAccentSoft),
                       ),
                     if (list.s('description') != null)
                       Padding(
@@ -622,10 +639,8 @@ class _ListEntry extends StatelessWidget {
                       children: [
                         Text(
                           tr("{0} items", [list.i('item_count') ?? 0]),
-                          style: const TextStyle(
-                            fontSize: 11,
+                          style: kBodyText.copyWith(
                             fontWeight: FontWeight.w700,
-                            color: kBody,
                           ),
                         ),
                         if (privacy.isNotEmpty) ...[

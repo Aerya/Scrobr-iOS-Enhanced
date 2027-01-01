@@ -125,8 +125,7 @@ class _MoviePosterTileState extends State<MoviePosterTile> {
                 widget.title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
+                style: kInfoText.copyWith(
                   height: 1.15,
                   fontWeight: FontWeight.w600,
                 ),
@@ -138,7 +137,7 @@ class _MoviePosterTileState extends State<MoviePosterTile> {
                     widget.subtitle!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 10.5, color: kMuted),
+                    style: kSecondaryText,
                   ),
                 ),
             ],

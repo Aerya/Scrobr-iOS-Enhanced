@@ -29,6 +29,10 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _started = false;
   String? _error;
 
+  /// A later page failed: the rows stay and one Retry row sits at the end.
+  /// Scrolling never retries until the user asks.
+  bool _loadMoreFailed = false;
+
   String get _headerPath => widget.isNetwork
       ? '/media/network/${widget.id}'
       : '/media/company/${widget.id}';
@@ -47,6 +51,7 @@ class _StudioScreenState extends State<StudioScreen> {
     super.initState();
     _scroll.addListener(() {
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 500) {
+        if (_loadMoreFailed) return;
         _load();
       }
     });
@@ -63,6 +68,7 @@ class _StudioScreenState extends State<StudioScreen> {
     if (!reset && _page > _totalPages) return;
     setState(() {
       _loading = true;
+      _loadMoreFailed = false;
       if (reset) {
         _page = 1;
         _totalPages = 1;
@@ -90,7 +96,15 @@ class _StudioScreenState extends State<StudioScreen> {
         _page += 1;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e));
+      if (mounted) {
+        setState(() {
+          if (_items.isEmpty) {
+            _error = friendlyError(e);
+          } else {
+            _loadMoreFailed = true;
+          }
+        });
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -123,23 +137,29 @@ class _StudioScreenState extends State<StudioScreen> {
                     crossAxisSpacing: 10,
                     childAspectRatio: 0.50,
                   ),
-                  delegate: SliverChildBuilderDelegate((context, index) {
-                    if (index >= _items.length) {
-                      return const Center(
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      if (index >= _items.length) {
+                        return const Center(
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        );
+                      }
+                      final item = _items[index];
+                      return LayoutBuilder(
+                        builder: (context, constraints) =>
+                            MediaCard(item: item, width: constraints.maxWidth),
                       );
-                    }
-                    final item = _items[index];
-                    return LayoutBuilder(
-                      builder: (context, constraints) =>
-                          MediaCard(item: item, width: constraints.maxWidth),
-                    );
-                  }, childCount: _items.length + (_loading ? 1 : 0)),
+                    },
+                    childCount:
+                        _items.length + (_loading && !_loadMoreFailed ? 1 : 0),
+                  ),
                 ),
+                if (_loadMoreFailed)
+                  SliverToBoxAdapter(child: LoadMoreErrorRow(onRetry: _load)),
                 const SliverToBoxAdapter(child: SizedBox(height: 24)),
               ],
             ),
@@ -189,10 +209,7 @@ class _StudioHeader extends StatelessWidget {
                   ),
                 ),
                 if (header.s('origin_country') != null)
-                  Text(
-                    header.s('origin_country')!,
-                    style: const TextStyle(fontSize: 11, color: kMuted),
-                  ),
+                  Text(header.s('origin_country')!, style: kSecondaryText),
                 if (header.s('homepage') != null)
                   TextButton(
                     style: TextButton.styleFrom(
@@ -204,7 +221,7 @@ class _StudioHeader extends StatelessWidget {
                       Uri.parse(header.s('homepage')!),
                       mode: LaunchMode.externalApplication,
                     ),
-                    child: Text(tr("Homepage"), style: TextStyle(fontSize: 11)),
+                    child: Text(tr("Homepage"), style: kInfoText),
                   ),
               ],
             ),

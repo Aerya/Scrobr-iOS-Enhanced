@@ -153,8 +153,7 @@ class _WatchSyncSheetState extends State<WatchSyncSheet> {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       app.watchSyncError!,
-                      style: const TextStyle(
-                        fontSize: 11,
+                      style: kSecondaryText.copyWith(
                         color: kDanger,
                         height: 1.35,
                       ),
@@ -230,11 +229,9 @@ class _SyncSection extends StatelessWidget {
     padding: const EdgeInsets.only(top: 4, bottom: 6),
     child: Text(
       title,
-      style: const TextStyle(
-        fontSize: 11,
+      style: kSecondaryText.copyWith(
         fontWeight: FontWeight.w800,
         letterSpacing: 1.1,
-        color: kMuted,
       ),
     ),
   );
@@ -262,7 +259,7 @@ class _ActionRow extends StatelessWidget {
             style: const TextStyle(fontSize: 12.5),
           ),
         ),
-        Text(tr("Watched"), style: TextStyle(fontSize: 10, color: kMuted)),
+        Text(tr("Watched"), style: kSecondaryText),
       ],
     ),
   );

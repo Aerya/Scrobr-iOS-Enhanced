@@ -327,11 +327,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           tr(
                             "The app verifies the server before saving it. Use the address of your self-hosted Scrob instance.",
                           ),
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: kMuted,
-                            height: 1.4,
-                          ),
+                          style: kSecondaryText.copyWith(height: 1.4),
                         ),
                         const SizedBox(height: 12),
                         TextField(
@@ -378,10 +374,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               Expanded(
                                 child: Text(
                                   httpHint,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    height: 1.4,
+                                  style: kSecondaryText.copyWith(
                                     color: kAmber,
+                                    height: 1.4,
                                   ),
                                 ),
                               ),
@@ -491,7 +486,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               tr(
                                 "API-key sessions can browse, track and sync data. Account, comments and admin settings need a password login.",
                               ),
-                              style: TextStyle(color: kMuted, fontSize: 11),
+                              style: kSecondaryText,
                             ),
                           ] else ...[
                             TextField(
@@ -582,7 +577,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               onPressed: _busy ? null : _forgotPassword,
                               child: Text(
                                 tr("Forgot password?"),
-                                style: TextStyle(fontSize: 11),
+                                style: kInfoText,
                               ),
                             ),
                         ],
@@ -595,7 +590,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     icon: const Icon(Icons.dns_outlined, size: 16),
                     label: Text(
                       app.server.replaceFirst(RegExp(r'^https?://'), ''),
-                      style: const TextStyle(fontSize: 11),
+                      style: kInfoText,
                     ),
                   ),
                 ],
@@ -686,10 +681,7 @@ class _TwoFactorDialogState extends State<_TwoFactorDialog> {
             ),
             if (_error != null) ...[
               const SizedBox(height: 8),
-              Text(
-                _error!,
-                style: const TextStyle(color: kDanger, fontSize: 11),
-              ),
+              Text(_error!, style: kSecondaryText.copyWith(color: kDanger)),
             ],
           ],
         ),

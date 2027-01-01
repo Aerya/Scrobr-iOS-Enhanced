@@ -98,3 +98,10 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// The manifest names this app's own Application class (.ScrobrApplication)
+// instead of Flutter's ${applicationName} placeholder. Flutter's tool passes
+// -Pbase-application-name=android.app.Application for its own bookkeeping;
+// set it to the class the manifest really launches, so anything that still
+// reads ${applicationName} resolves to the same class.
+extensions.extraProperties.set("base-application-name", "com.dw.scrobr.ScrobrApplication")

@@ -6,7 +6,6 @@ import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.BackoffPolicy
-import androidx.work.Configuration
 import androidx.work.Constraints
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
@@ -91,13 +90,6 @@ class WatchMarkWorker(
         /** WorkManager caps a string put into input Data at 10 KB. */
         const val INPUT_LIMIT = 9000
 
-        private fun workManager(context: Context): WorkManager {
-            if (!WorkManager.isInitialized()) {
-                WorkManager.initialize(context, Configuration.Builder().build())
-            }
-            return WorkManager.getInstance(context)
-        }
-
         /** A one-off job that needs a network and backs off between tries. */
         private fun request(
             tag: String,
@@ -136,7 +128,7 @@ class WatchMarkWorker(
                 .putString(KEY_ACCOUNT, account ?: "")
                 .build()
             val request = request(tag, data)
-            workManager(context).enqueueUniqueWork(id, ExistingWorkPolicy.KEEP, request)
+            WorkManager.getInstance(context).enqueueUniqueWork(id, ExistingWorkPolicy.KEEP, request)
         }
     }
 }
