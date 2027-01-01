@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -548,5 +549,163 @@ void main() {
       expect(labels[1], isNot(contains(_otherKey)));
       expect(labels[2], 'scrob.example');
     });
+  });
+
+  group('watch flush across an account switch', () {
+    test(
+      'the old flush stops, returns unsent items and leaves B alone',
+      () async {
+        await setUpChannels({'scrobr_server': _server});
+        // A client whose /history POSTs block until released, recording the
+        // credential each one carried.
+        final gate = Completer<void>();
+        final seen = <String>[];
+        final gateKey = Completer<void>();
+        late AppState state;
+        var firstKey = true;
+        final client = MockClient.streaming((request, bodyStream) async {
+          await bodyStream.drain<void>();
+          final key = request.headers['X-Api-Key'] ?? '';
+          if (request.url.path.endsWith('/history') &&
+              request.method == 'POST') {
+            seen.add(key);
+            if (firstKey) {
+              firstKey = false;
+              gate.complete();
+              await gateKey.future;
+            }
+            return http.StreamedResponse(
+              Stream.value(utf8.encode(jsonEncode(true))),
+              200,
+            );
+          }
+          if (request.url.path.endsWith('/auth/me') ||
+              request.url.path.endsWith('/auth/settings')) {
+            return http.StreamedResponse(
+              Stream.value(
+                utf8.encode(jsonEncode({'detail': 'Not authenticated'})),
+              ),
+              401,
+            );
+          }
+          if (request.url.path.endsWith('/lists')) {
+            return http.StreamedResponse(
+              Stream.value(utf8.encode(jsonEncode({'lists': []}))),
+              200,
+            );
+          }
+          return http.StreamedResponse(
+            Stream.value(utf8.encode(jsonEncode({'items': []}))),
+            200,
+          );
+        });
+        state = AppState(initialServer: _server, httpClient: client);
+        addTearDown(state.dispose);
+        await state.init();
+        await state.loginWithApiKey(_apiKey);
+        final idA = state.currentAccountKey;
+        // Queue two watches for A.
+        expect(state.queueWatch(_episode(1, 1)), isTrue);
+        expect(state.queueWatch(_episode(1, 2)), isTrue);
+        unawaited(state.flushWatchQueue());
+        await gate.future;
+        // Mid-flight: switch to a second API-key account (no server real /me).
+        await state.addAccount();
+        await state.loginWithApiKey(_otherKey);
+        final idB = state.currentAccountKey;
+        expect(idB, isNot(idA));
+        // Queue a watch for B while A's flush is still blocked.
+        expect(state.queueWatch(_episode(2, 1)), isTrue);
+        final BQueueBefore = state.watchQueue.map((q) => q.key).toList();
+        gateKey.complete();
+        // Let A's flush finish.
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+
+        // Only A's first POST went out, with A's key.
+        expect(seen, [_apiKey]);
+        // B's queue is intact and B's state was not overwritten.
+        expect(state.currentAccountKey, idB);
+        expect(state.watchQueue.map((q) => q.key).toList(), BQueueBefore);
+        expect(state.watchSyncing, isFalse);
+        // A's unsent second item went back to A's stored queue; the sent first
+        // item is not there.
+        final prefs = await SharedPreferences.getInstance();
+        final stored = jsonDecode(
+          prefs.getString('scrobr_watch_queue:$idA') ?? '[]',
+        ) as List;
+        expect(stored.map((e) => (e as Map)['key']).toList(), [
+          'episode:1:1:2',
+        ]);
+      },
+    );
+
+    test(
+      'a GET response arriving after an account change is not cached',
+      () async {
+        await setUpChannels({'scrobr_server': _server});
+        final gate = Completer<void>();
+        final cached = <String>[];
+        final client = MockClient.streaming((request, bodyStream) async {
+          await bodyStream.drain<void>();
+          if (request.url.path.endsWith('/history') &&
+              request.method == 'GET') {
+            // Only the cached /lists read is slow; the login validation read
+            // answers at once.
+            if (request.url.queryParameters['slow'] == '1') {
+              await gate.future;
+              return http.StreamedResponse(
+                Stream.value(utf8.encode(jsonEncode({'late': true}))),
+                200,
+              );
+            }
+            return http.StreamedResponse(
+              Stream.value(utf8.encode(jsonEncode({'items': []}))),
+              200,
+            );
+          }
+          if (request.url.path.endsWith('/lists')) {
+            final key = request.headers['X-Api-Key'] ?? '';
+            cached.add(key);
+            return http.StreamedResponse(
+              Stream.value(
+                utf8.encode(
+                  jsonEncode({
+                    'lists': [key],
+                  }),
+                ),
+              ),
+              200,
+            );
+          }
+          return http.StreamedResponse(
+            Stream.value(utf8.encode(jsonEncode({'detail': 'no'}))),
+            401,
+          );
+        });
+        final state = AppState(initialServer: _server, httpClient: client);
+        addTearDown(state.dispose);
+        await state.init();
+        await state.loginWithApiKey(_apiKey);
+        final future = state.get('/lists', null, const Duration(minutes: 5));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        // Switch to B before A's response lands.
+        await state.addAccount();
+        await state.loginWithApiKey(_otherKey);
+        gate.complete();
+        await future;
+        // B has no stale cached entry from A.
+        final prefs = await SharedPreferences.getInstance();
+        final rows = prefs
+            .getKeys()
+            .where(
+              (k) =>
+                  k.startsWith('scrobr_get_cache:${state.currentAccountKey}:'),
+            )
+            .toList();
+        for (final row in rows) {
+          expect(prefs.getString(row), isNot(contains('late')));
+        }
+      },
+    );
   });
 }

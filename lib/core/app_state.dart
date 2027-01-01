@@ -96,6 +96,12 @@ class AppState extends ChangeNotifier {
   bool watchSyncing = false;
   Timer? _watchTimer;
   int _watchRetryAttempt = 0;
+  // Bumped whenever the watch queue state is replaced (account change, clear,
+  // load). An in-flight flush compares it and stops touching shared state.
+  int _queueGeneration = 0;
+  // The generation at which an account's queue was explicitly discarded
+  // (logout). A flush that was already in flight must not recreate it.
+  final Map<String, int> _discardedQueues = {};
   AppLifecycleListener? _lifecycle;
   String? sessionError;
   List<SavedAccount> _accounts = const [];
@@ -992,6 +998,7 @@ class AppState extends ChangeNotifier {
     bool notify = true,
     bool keepWatchQueue = true,
   }) async {
+    final owner = currentAccountKey;
     if (keepWatchQueue) {
       await _persistWatchQueue();
     } else {
@@ -1011,6 +1018,7 @@ class AppState extends ChangeNotifier {
     await _prefs.remove(_kApiKey);
     _watchedMovieIds.clear();
     _clearWatchQueue();
+    if (!keepWatchQueue) _discardedQueues[owner] = _queueGeneration;
     _clearGetCache();
     if (notify) notifyListeners();
   }
@@ -1115,8 +1123,11 @@ class AppState extends ChangeNotifier {
   Future<void> _loadWatchQueue() async {
     _watchTimer?.cancel();
     _watchTimer = null;
+    _queueGeneration++;
     _watchQueue.clear();
     _watchSending.clear();
+    watchSyncing = false;
+    watchSyncError = null;
     _watchQueue.addAll(_readQueueFor(currentAccountKey));
     if (_watchQueue.isNotEmpty) _scheduleWatchFlush();
   }
@@ -1161,7 +1172,12 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    // Everything about the batch is pinned to the account that owns it: the
+    // account key, the client (so its credentials cannot change mid-batch) and
+    // the generation that marks the current queue/sync state.
     final epoch = currentAccountKey;
+    final batchClient = client;
+    final generation = ++_queueGeneration;
     final batch = List<QueuedWatch>.of(_watchQueue);
     _watchQueue.clear();
     _watchSending.addAll(batch);
@@ -1171,34 +1187,49 @@ class AppState extends ChangeNotifier {
     unawaited(_persistWatchQueue(accountKey: epoch));
 
     final failed = <QueuedWatch>[];
+    final sentActions = <QueuedWatch>[];
     var sent = 0;
     for (var i = 0; i < batch.length; i++) {
+      if (generation != _queueGeneration || currentAccountKey != epoch) {
+        // The account changed between items: stop and hand the rest back to
+        // the original account below.
+        failed.addAll(batch.sublist(i));
+        break;
+      }
       final action = batch[i];
       try {
-        await client.post('/history', action.body);
+        await batchClient.post('/history', action.body);
         sent++;
-        _watchSending.remove(action);
-        unawaited(_persistWatchQueue(accountKey: epoch));
-        notifyListeners();
+        sentActions.add(action);
+        if (generation == _queueGeneration) {
+          _watchSending.remove(action);
+          unawaited(_persistWatchQueue(accountKey: epoch));
+          notifyListeners();
+        }
       } catch (e) {
-        watchSyncError = friendlyError(e);
+        if (generation == _queueGeneration) watchSyncError = friendlyError(e);
         failed.addAll(batch.sublist(i));
         break;
       }
     }
+
+    if (generation != _queueGeneration || currentAccountKey != epoch) {
+      // The account changed while this flush was in flight. The queue and
+      // sync flags now belong to the new account: never touch them. Put the
+      // unsent items back under the account that owned them, keeping anything
+      // that account queued meanwhile, unless its owner logged out and
+      // discarded the queue.
+      final discardedAt = _discardedQueues[epoch];
+      if (discardedAt == null || discardedAt <= generation) {
+        await _persistQueueAfterFlush(epoch, sentActions, failed);
+      }
+      return;
+    }
+
     _watchSending.clear();
     watchSyncing = false;
     lastWatchBatch = batch;
     lastWatchSyncAt = DateTime.now();
-
-    // The account changed while the request was in flight. Put the failed
-    // actions back under the account that owned them, never into B's queue.
-    if (currentAccountKey != epoch) {
-      await _persistQueueFor(epoch, failed);
-      notifyListeners();
-      return;
-    }
-
     _watchQueue.insertAll(0, failed);
     if (_watchQueue.isNotEmpty) {
       if (failed.isNotEmpty) {
@@ -1215,15 +1246,25 @@ class AppState extends ChangeNotifier {
     if (sent > 0) bumpHistory();
   }
 
-  Future<void> _persistQueueFor(
+  /// Rewrites the stored queue of [accountKey] after a flush that no longer
+  /// owns the live state: the currently stored queue minus the items this
+  /// flush sent, merged with the unsent ones. Anything the account queued
+  /// meanwhile stays; items already sent never come back.
+  Future<void> _persistQueueAfterFlush(
     String accountKey,
-    List<QueuedWatch> actions,
+    List<QueuedWatch> sent,
+    List<QueuedWatch> unsent,
   ) async {
     final key = _watchQueueKeyFor(accountKey);
-    final merged = <String, QueuedWatch>{
-      for (final action in _readQueueFor(accountKey)) action.key: action,
-      for (final action in actions) action.key: action,
-    };
+    final sentKeys = {for (final action in sent) action.key};
+    final merged = <String, QueuedWatch>{};
+    for (final action in _readQueueFor(accountKey)) {
+      if (sentKeys.contains(action.key)) continue;
+      merged[action.key] = action;
+    }
+    for (final action in unsent) {
+      merged[action.key] = action;
+    }
     if (merged.isEmpty) {
       await _prefs.remove(key);
       return;
@@ -1237,6 +1278,7 @@ class AppState extends ChangeNotifier {
   void _clearWatchQueue() {
     _watchTimer?.cancel();
     _watchTimer = null;
+    _queueGeneration++;
     _watchQueue.clear();
     _watchSending.clear();
     lastWatchBatch = const [];
@@ -1647,12 +1689,20 @@ class AppState extends ChangeNotifier {
     Duration? cacheTtl,
   ]) async {
     final key = '$path|${query == null ? '' : jsonEncode(query)}';
+    final accountKey = currentAccountKey;
+    final cache = _apiCache;
     if (cacheTtl != null) {
-      final hit = _apiCache.lookup(key, cacheTtl);
+      final hit = cache.lookup(key, cacheTtl);
       if (hit != null) return hit.data;
     }
     final data = await _guard(() => client.get(path, query));
-    if (cacheTtl != null) await _apiCache.store(key, data);
+    // A response that lands after an account change belongs to the previous
+    // account: never store it in the new account's cache. (A same-account
+    // cache object that was rebuilt meanwhile is harmless: it maps to the
+    // same persisted rows.)
+    if (cacheTtl != null && currentAccountKey == accountKey) {
+      await cache.store(key, data);
+    }
     return data;
   }
 
