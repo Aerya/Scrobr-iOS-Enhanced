@@ -49,7 +49,7 @@ GitHub est la source de travail. Forgejo en est un miroir en lecture seule : ne 
 
 [Synchroniser Scrobr](https://github.com/Aerya/Scrobr-iOS-Enhanced/actions/workflows/upstream-sync.yml) compare `main` à [driftywinds/scrobr](https://github.com/driftywinds/scrobr) tous les trois jours à partir du 1er janvier 2027. GitHub déclenche le calendrier chaque jour à 07 h 23 UTC. Le calcul en jours UTC évite les intervalles trop courts en fin de mois. Le lancement manuel sur `main` force une vérification.
 
-- Si Git détecte un conflit, le workflow s'arrête avant toute publication. Consulter le journal, résoudre les conflits sur une branche dédiée et faire valider la PR.
+- Si le seul conflit concerne `README.md` à la racine, le workflow conserve le fichier complet du fork. Tout autre conflit, même simultané, arrête la synchronisation avant publication. Consulter le journal, résoudre les conflits sur une branche dédiée et faire valider la PR.
 - En l'absence de conflit, la branche `sync/upstream` reçoit le commit de fusion. Les fichiers de `.github/workflows/`, les scripts de publication et le flux restent ceux du fork. Le résumé signale les modifications à reprendre manuellement. Aucun jeton personnel n'est nécessaire.
 - La PR est créée ou actualisée par Actions. Le workflow appelle directement les contrôles Flutter, Android et iOS sur ce commit, même si les exécutions supplémentaires de la PR attendent une approbation. Un échec laisse la PR ouverte.
 - La fusion en avance rapide exige le même commit validé par les trois contrôles, une PR ouverte et fusionnable et une branche `main` inchangée.

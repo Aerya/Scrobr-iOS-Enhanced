@@ -28,12 +28,14 @@ mkdir -p scripts
 echo original > scripts/publish_sync.sh
 echo original > altstore.json
 echo original > shared
+printf 'base\nline 2\nline 3\nline 4\nend\n' > README.md
 git add .
 git commit -qm initial
 git branch upstream
 echo ios > .github/workflows/ios.yml
 echo local > .github/scripts/upstream-sync.sh
 echo fork > shared
+sed -i '1s/base/fork/' README.md
 git add .
 git commit -qm fork
 GITHUB_SHA=$(git rev-parse HEAD)
@@ -43,6 +45,7 @@ bash "$script" prepare upstream
 [[ ! -s "$GITHUB_OUTPUT" ]]
 
 git switch -q upstream
+sed -i '1s/base/upstream/;5s/end/other/' README.md
 echo modified > scripts/publish_sync.sh
 echo modified > altstore.json
 echo modified > .github/workflows/ci.yml
@@ -56,10 +59,37 @@ git switch -q main
 bash "$script" prepare upstream > "$tmp/log"
 candidate=$(cut -d= -f2 "$GITHUB_OUTPUT")
 git diff --exit-code main "$candidate" -- .github/workflows .github/scripts/upstream-sync.sh scripts altstore.json
+git diff --exit-code main "$candidate" -- README.md
+grep -q 'Conflit limité à README.md' "$GITHUB_STEP_SUMMARY"
 git merge-base --is-ancestor upstream "$candidate"
 [[ $(git show "$candidate:app") == updated ]]
 [[ $(git show "$candidate:shared") == fork ]]
 git push -q origin "$candidate:refs/heads/sync/upstream"
+
+# A clean change still follows Git's normal merge. A nested README conflict
+# is not covered by the exception, even alongside a root README conflict.
+git switch -qc clean upstream
+sed -i '1s/upstream/base/' README.md
+git commit -qam clean
+git switch -q main
+: > "$GITHUB_OUTPUT"
+bash "$script" prepare clean > "$tmp/log"
+clean=$(cut -d= -f2 "$GITHUB_OUTPUT")
+[[ $(git show "$clean:README.md") == "$(printf 'fork\nline 2\nline 3\nline 4\nother')" ]]
+git switch -qc nested upstream
+mkdir -p docs
+echo upstream > docs/README.md
+git add docs/README.md
+git commit -qm nested
+git switch -qc local-docs main
+mkdir -p docs
+echo fork > docs/README.md
+git add docs/README.md
+git commit -qm nested
+: > "$GITHUB_OUTPUT"
+if bash "$script" prepare nested > "$tmp/log"; then exit 1; fi
+[[ ! -s "$GITHUB_OUTPUT" ]]
+git switch -q main
 
 # Stub only the PR metadata. Pushes and lease checks use a real bare repo.
 cat > "$tmp/gh" <<'STUB'

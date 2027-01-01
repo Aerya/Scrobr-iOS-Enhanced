@@ -18,10 +18,24 @@ case "${1:-}" in
       exit 0
     fi
     echo "Comparaison de $base avec $tip" >> "$GITHUB_STEP_SUMMARY"
-    if ! tree=$(git merge-tree --write-tree "$base" "$tip"); then
-      printf '%s\n' "$tree"
-      echo "::error::Fusion impossible. Résolution manuelle nécessaire."
-      exit 1
+    # With --no-messages the output is a tree ID followed only by conflicted
+    # paths. Accept exactly the root README, never a partial list or a Git error.
+    if merge=$(git merge-tree --write-tree --name-only --no-messages "$base" "$tip"); then
+      tree=$merge
+    else
+      status=$?
+      tree=${merge%%$'\n'*}
+      if [[ $status != 1 || "$merge" != "$tree"$'\n'README.md ]]; then
+        printf '%s\n' "$merge"
+        echo "::error::Fusion impossible. Résolution manuelle nécessaire."
+        exit 1
+      fi
+      git read-tree "$tree"
+      git restore --source="$base" --staged -- README.md
+      tree=$(git write-tree)
+      git read-tree "$base"
+      git diff --exit-code "$base" "$tree" -- README.md
+      echo "Conflit limité à README.md, version intégrale du fork conservée." >> "$GITHUB_STEP_SUMMARY"
     fi
 
     # A GitHub Actions token cannot push new workflow definitions. Preserve
