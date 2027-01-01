@@ -82,6 +82,23 @@ class ApiException implements Exception {
   String toString() => 'HTTP $status: $message';
 }
 
+/// Paths whose requests may legitimately take a long time to start answering
+/// (a database backup, a restore, a ZIP export, an image or file upload).
+/// They get [transferTimeout] instead of the normal 20 s first-byte limit and
+/// are never retried automatically: a second backup or a repeated restore
+/// would be a second server-side action, not a harmless retry.
+bool isLongTransferPath(String path) {
+  // Callers pass either the API path ('/admin/backup') or the full request
+  // path, which is prefixed by the client's base URL ('/api/proxy/admin/...').
+  final clean = path.toLowerCase();
+  return clean.endsWith('/export/data') ||
+      clean.endsWith('/export/import') ||
+      clean.endsWith('/admin/backup') ||
+      clean.endsWith('/admin/restore') ||
+      clean.endsWith('/import/upload') ||
+      clean.endsWith('/avatar/upload');
+}
+
 class ApiClient {
   ApiClient({
     required String baseUrl,
@@ -89,6 +106,7 @@ class ApiClient {
     this.apiKey,
     http.Client? client,
     this.timeout = apiTimeout,
+    this.transferTimeout = transferApiTimeout,
     this.idleTimeout = apiIdleTimeout,
   }) : baseUrl = baseUrl.replaceAll(RegExp(r'/+$'), ''),
        _http = client ?? http.Client();
@@ -102,8 +120,16 @@ class ApiClient {
   final String? token;
   final String? apiKey;
 
-  /// Limit for waiting on response headers (and on each redirect hop).
+  /// Limit for waiting on response headers of a normal request (and on each
+  /// redirect hop). Long transfers use [transferTimeout].
   final Duration timeout;
+
+  /// First-byte limit for export, backup, restore and upload requests.
+  final Duration transferTimeout;
+
+  /// Pause before an automatic retry. Unit and widget tests may shrink it so
+  /// their fake clocks do not have to wait 450 ms.
+  static Duration retryDelay = getRetryDelay;
 
   /// Longest silence tolerated while a response body is being read, between
   /// two chunks. It is an idle limit, not a limit on the whole transfer: a
@@ -112,10 +138,13 @@ class ApiClient {
   final Duration idleTimeout;
   final http.Client _http;
 
-  Future<http.StreamedResponse> _sendRequest(http.BaseRequest request) => _http
+  Future<http.StreamedResponse> _sendRequest(
+    http.BaseRequest request, {
+    required Duration limit,
+  }) => _http
       .send(request)
       .timeout(
-        timeout,
+        limit,
         onTimeout: () =>
             throw ApiException(0, tr("Request timed out"), request.url.path),
       );
@@ -132,7 +161,14 @@ class ApiClient {
   /// same port; any other target is followed with no Authorization and no
   /// X-Api-Key, and https -> http is refused. Other methods keep the old
   /// behaviour: a 3xx is returned and surfaces as an error.
-  Future<http.Response> _response(http.BaseRequest request) async {
+  ///
+  /// [firstByte] overrides the wait for response headers on one request; the
+  /// body idle limit always stays [idleTimeout].
+  Future<http.Response> _response(
+    http.BaseRequest request, {
+    Duration? firstByte,
+  }) async {
+    final limit = firstByte ?? timeout;
     final origin = request.url;
     // The origin later same-origin hops are compared against. A same-host
     // http -> https upgrade makes the upgraded origin the trusted one, so
@@ -147,7 +183,7 @@ class ApiClient {
     var credentialed = true;
     var current = request;
     for (var hops = 0; ; hops++) {
-      final streamed = await _transport(current);
+      final streamed = await _transport(current, limit);
       if (!canFollow || !_isRedirect(streamed.statusCode)) {
         return _completeResponse(streamed, origin.path);
       }
@@ -295,9 +331,12 @@ class ApiClient {
       status == 307 ||
       status == 308;
 
-  Future<http.StreamedResponse> _transport(http.BaseRequest request) async {
+  Future<http.StreamedResponse> _transport(
+    http.BaseRequest request,
+    Duration limit,
+  ) async {
     try {
-      return await _sendRequest(request);
+      return await _sendRequest(request, limit: limit);
     } on ApiException {
       rethrow;
     } catch (error) {
@@ -400,16 +439,21 @@ class ApiClient {
 
   Future<Uint8List> getBytes(String path, [Map<String, dynamic>? query]) async {
     final uri = _uri(path, query);
+    // Export and backup downloads can legitimately take minutes to start;
+    // they get the long first-byte limit and are never retried, because a
+    // retried backup starts a second server-side backup job.
+    final long = isLongTransferPath(uri.path);
+    final firstByte = long ? transferTimeout : null;
     final request = http.Request('GET', uri)
       ..followRedirects = false
       ..headers.addAll(_headers);
     http.Response response;
     try {
-      response = await _response(request);
+      response = await _response(request, firstByte: firstByte);
     } on ApiException catch (error) {
-      if (!_isRetryable(error)) rethrow;
-      await Future<void>.delayed(getRetryDelay);
-      response = await _response(request);
+      if (long || !_isRetryable(error)) rethrow;
+      await Future<void>.delayed(retryDelay);
+      response = await _response(request, firstByte: firstByte);
     }
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return response.bodyBytes;
@@ -438,7 +482,12 @@ class ApiClient {
         ),
       );
 
-    final response = await _response(request);
+    // Uploads (imports, avatars, restores) take the long first-byte limit;
+    // the multipart POST is never retried.
+    final response = await _response(
+      request,
+      firstByte: isLongTransferPath(request.url.path) ? transferTimeout : null,
+    );
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return await _decodeResponse(response);
     }
@@ -461,8 +510,12 @@ class ApiClient {
     try {
       return await _sendAttempt(method, uri, body: body, form: form);
     } on ApiException catch (error) {
-      if (method != 'GET' || !_isRetryable(error)) rethrow;
-      await Future<void>.delayed(getRetryDelay);
+      if (method != 'GET' ||
+          isLongTransferPath(uri.path) ||
+          !_isRetryable(error)) {
+        rethrow;
+      }
+      await Future<void>.delayed(retryDelay);
       return _sendAttempt(method, uri, body: body, form: form);
     }
   }
@@ -491,7 +544,12 @@ class ApiClient {
       }
     }
 
-    final response = await _response(request);
+    // Long transfers are addressed by REST path; they send a long first-byte
+    // limit and are never retried automatically below.
+    final response = await _response(
+      request,
+      firstByte: isLongTransferPath(uri.path) ? transferTimeout : null,
+    );
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return await _decodeResponse(response);
     }
