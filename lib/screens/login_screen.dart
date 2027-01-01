@@ -104,8 +104,6 @@ class _LoginScreenState extends State<LoginScreen> {
           if (!ok) return;
         }
       }
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e));
     } finally {
@@ -159,8 +157,6 @@ class _LoginScreenState extends State<LoginScreen> {
       await app.setServer(origin);
       _registrationChecked = false;
       await _checkRegistration();
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e));
     } finally {
@@ -212,8 +208,6 @@ class _LoginScreenState extends State<LoginScreen> {
           SnackBar(content: Text(tr("Server set to {0}", [app.server]))),
         );
       }
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e));
     } finally {
@@ -259,8 +253,8 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           );
         }
-      } on ApiException catch (e) {
-        if (mounted) setState(() => _error = e.message);
+      } catch (e) {
+        if (mounted) setState(() => _error = friendlyError(e));
       }
     }
     email.dispose();
@@ -268,102 +262,23 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _register() async {
     final app = ScrobScope.of(context);
-    final email = TextEditingController();
-    final username = TextEditingController();
-    final password = TextEditingController();
-    final needsToken = _setupRequired;
-    final token = TextEditingController();
     final server = app.server;
-    final created = await showDialog<bool>(
+    final created = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(tr("Create account")),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: email,
-                keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(labelText: tr("Email")),
-              ),
-              if (needsToken) ...[
-                const SizedBox(height: 10),
-                TextField(
-                  controller: token,
-                  obscureText: true,
-                  enableSuggestions: false,
-                  autocorrect: false,
-                  decoration: InputDecoration(
-                    labelText: tr("Setup token"),
-                    helperText: tr(
-                      "Use the first-account token from your server log.",
-                    ),
-                    helperMaxLines: 3,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 10),
-              TextField(
-                controller: username,
-                decoration: InputDecoration(labelText: tr("Username")),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: password,
-                obscureText: true,
-                decoration: InputDecoration(labelText: tr("Password")),
-              ),
-            ],
-          ),
+      builder: (context) =>
+          _RegisterDialog(app: app, needsToken: _setupRequired),
+    );
+    if (created == null || !mounted || server != app.server) return;
+    await _checkRegistration();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          tr("Account created. Check your email if validation is on."),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(tr("Cancel")),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(tr("Create")),
-          ),
-        ],
       ),
     );
-    if (created != true || !mounted || server != app.server) {
-      token.dispose();
-      email.dispose();
-      username.dispose();
-      password.dispose();
-      return;
-    }
-    try {
-      await ApiClient(baseUrl: app.proxyUrl).post('/auth/register', {
-        'email': email.text.trim(),
-        'username': username.text.trim(),
-        'password': password.text,
-        if (needsToken) 'setup_token': token.text.trim(),
-      });
-      if (!mounted) return;
-      await _checkRegistration();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            tr("Account created. Check your email if validation is on."),
-          ),
-        ),
-      );
-      _username.text = username.text.trim();
-    } on ApiException catch (e) {
-      if (mounted) {
-        setState(() => _error = e.message);
-      }
-    } finally {
-      token.dispose();
-      email.dispose();
-      username.dispose();
-      password.dispose();
-    }
+    _username.text = created;
   }
 
   Widget _serverSetup() {
@@ -727,16 +642,14 @@ class _TwoFactorDialogState extends State<_TwoFactorDialog> {
     try {
       await widget.app.completeTwoFactor(widget.tempToken, code);
       if (mounted) Navigator.pop(context, true);
-    } on ApiException catch (e) {
+    } catch (e) {
       if (mounted) {
-        setState(() => _error = e.message);
+        setState(() => _error = friendlyError(e));
         _code.selection = TextSelection(
           baseOffset: 0,
           extentOffset: _code.text.length,
         );
       }
-    } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -798,6 +711,162 @@ class _TwoFactorDialogState extends State<_TwoFactorDialog> {
                   ),
                 )
               : Text(tr("Verify")),
+        ),
+      ],
+    );
+  }
+}
+
+/// Registration form. It owns its controllers and submits its own request so
+/// a failure keeps the dialog open with everything typed and the error shown
+/// inside it. Pops with the username once the account is created.
+class _RegisterDialog extends StatefulWidget {
+  const _RegisterDialog({required this.app, required this.needsToken});
+
+  final AppState app;
+  final bool needsToken;
+
+  @override
+  State<_RegisterDialog> createState() => _RegisterDialogState();
+}
+
+class _RegisterDialogState extends State<_RegisterDialog> {
+  final _email = TextEditingController();
+  final _username = TextEditingController();
+  final _password = TextEditingController();
+  final _token = TextEditingController();
+  bool _obscurePassword = true;
+  bool _busy = false;
+  String? _error;
+
+  bool get _canSubmit =>
+      !_busy &&
+      _email.text.trim().isNotEmpty &&
+      _username.text.trim().isNotEmpty &&
+      _password.text.isNotEmpty &&
+      (!widget.needsToken || _token.text.trim().isNotEmpty);
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _username.dispose();
+    _password.dispose();
+    _token.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_canSubmit) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ApiClient(baseUrl: widget.app.proxyUrl).post('/auth/register', {
+        'email': _email.text.trim(),
+        'username': _username.text.trim(),
+        'password': _password.text,
+        if (widget.needsToken) 'setup_token': _token.text.trim(),
+      });
+      if (mounted) Navigator.pop(context, _username.text.trim());
+    } catch (e) {
+      if (mounted) setState(() => _error = friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Localizations.localeOf(context);
+    return AlertDialog(
+      title: Text(tr("Create account")),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _email,
+              enabled: !_busy,
+              keyboardType: TextInputType.emailAddress,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(labelText: tr("Email")),
+            ),
+            if (widget.needsToken) ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: _token,
+                enabled: !_busy,
+                obscureText: true,
+                enableSuggestions: false,
+                autocorrect: false,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: tr("Setup token"),
+                  helperText: tr(
+                    "Use the first-account token from your server log.",
+                  ),
+                  helperMaxLines: 3,
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            TextField(
+              controller: _username,
+              enabled: !_busy,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(labelText: tr("Username")),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _password,
+              enabled: !_busy,
+              obscureText: _obscurePassword,
+              enableSuggestions: false,
+              autocorrect: false,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: tr("Password"),
+                suffixIcon: IconButton(
+                  tooltip: _obscurePassword
+                      ? tr("Show password")
+                      : tr("Hide password"),
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                ),
+              ),
+              onSubmitted: (_) => _submit(),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              _ErrorBanner(_error!),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: Text(tr("Cancel")),
+        ),
+        FilledButton(
+          onPressed: _canSubmit ? _submit : null,
+          child: _busy
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : Text(tr("Create")),
         ),
       ],
     );

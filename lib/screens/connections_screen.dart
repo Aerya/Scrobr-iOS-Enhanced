@@ -11,7 +11,51 @@ import '../widgets/common.dart';
 
 bool canIgnoreUnmatched(Map<String, dynamic> connection) =>
     connection['ignore_unmatched'] is bool &&
-    const {'jellyfin', 'emby', 'plex'}.contains(connection['type']);
+    const {'jellyfin', 'emby', 'plex', 'silo'}.contains(connection['type']);
+
+/// Readable provider name for a connection type.
+String connectionTypeLabel(Map<String, dynamic> connection) {
+  switch (connection.s('type')) {
+    case 'plex':
+      return 'Plex';
+    case 'jellyfin':
+      return 'Jellyfin';
+    case 'emby':
+      return 'Emby';
+    case 'silo':
+      return 'Silo';
+    case 'nuvio':
+      return 'Nuvio';
+    case 'stremio':
+      return 'Stremio';
+    case 'arvio':
+      return 'Arvio';
+  }
+  final raw = connection.s('type') ?? '';
+  return raw.isEmpty ? raw : raw[0].toUpperCase() + raw.substring(1);
+}
+
+/// Server-side key that identifies a library row returned by
+/// `/sync/connection/{id}/libraries`.
+String libraryRowKey(Map<String, dynamic> library) =>
+    library.s('key') ?? library.s('id') ?? '';
+
+/// Body for saving a connection's library selection. The server reads
+/// `library_keys` for Plex and `library_ids` for every other server, and
+/// treats an empty selection as "sync all libraries".
+Map<String, dynamic> librarySelectionBody(
+  Map<String, dynamic> connection,
+  Set<String> keys,
+) {
+  final plex = connection.s('type') == 'plex';
+  final field = plex ? 'library_keys' : 'library_ids';
+  return {field: keys.toList()};
+}
+
+/// Whether the server offers libraries to choose from for [connection].
+/// Nuvio, Stremio and Arvio return no libraries.
+bool hasLibraryPicker(Map<String, dynamic> connection) =>
+    !const {'nuvio', 'stremio', 'arvio'}.contains(connection.s('type'));
 
 class ConnectionsScreen extends StatefulWidget {
   const ConnectionsScreen({super.key});
@@ -37,7 +81,11 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
     return asMaps(asMap(data)['connections']);
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Future<void> _openWeb() async {
     final app = ScrobScope.of(context);
@@ -182,14 +230,16 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
     scrobble.dispose();
   }
 
-  Future<void> _libraries(int id) async {
+  Future<void> _libraries(Map<String, dynamic> connection) async {
+    final id = connection.i('id');
+    if (id == null) return;
     final app = ScrobScope.of(context);
     try {
       final data = asMap(await app.get('/sync/connection/$id/libraries'));
       final libraries = data.maps('libraries');
       final selected = <String>{
         for (final lib in libraries)
-          if (lib.b('selected')) (lib.s('key') ?? lib.s('id') ?? ''),
+          if (lib.b('selected')) libraryRowKey(lib),
       };
       final result = await showDialog<Set<String>>(
         context: context,
@@ -198,19 +248,37 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
             title: Text(tr("Libraries")),
             content: SizedBox(
               width: 340,
-              child: ListView(
-                shrinkWrap: true,
-                children: libraries.map((lib) {
-                  final key = lib.s('key') ?? lib.s('id') ?? '';
-                  return CheckboxListTile(
-                    value: selected.contains(key),
-                    title: Text(lib.s('name') ?? key),
-                    subtitle: Text(lib.s('type') ?? ''),
-                    onChanged: (on) => setState(() {
-                      on == true ? selected.add(key) : selected.remove(key);
-                    }),
-                  );
-                }).toList(),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (libraries.isNotEmpty && selected.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        tr("No libraries selected: all libraries are synced"),
+                        style: const TextStyle(fontSize: 12, color: kMuted),
+                      ),
+                    ),
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: libraries.map((lib) {
+                        final key = libraryRowKey(lib);
+                        return CheckboxListTile(
+                          value: selected.contains(key),
+                          title: Text(lib.s('name') ?? key),
+                          subtitle: Text(lib.s('type') ?? ''),
+                          onChanged: (on) => setState(() {
+                            on == true
+                                ? selected.add(key)
+                                : selected.remove(key);
+                          }),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ],
               ),
             ),
             actions: [
@@ -227,9 +295,10 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
         ),
       );
       if (result != null) {
-        await app.put('/sync/connection/$id/libraries', {
-          'library_keys': result.toList(),
-        });
+        await app.put(
+          '/sync/connection/$id/libraries',
+          librarySelectionBody(connection, result),
+        );
         _reload();
       }
     } catch (e) {
@@ -245,19 +314,27 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
     }
   }
 
-  Future<void> _delete(int id) async {
+  Future<void> _delete(Map<String, dynamic> connection) async {
+    final id = connection.i('id');
+    if (id == null) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(tr("Delete connection?")),
+        content: Text(
+          tr("Remove the {0} connection \"{1}\"? Your watch history stays.", [
+            connectionTypeLabel(connection),
+            connection.s('name') ?? connection.s('url') ?? '',
+          ]),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: Text(tr("Cancel")),
           ),
-          FilledButton(
+          TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(tr("Delete")),
+            child: Text(tr("Delete"), style: const TextStyle(color: kDanger)),
           ),
         ],
       ),
@@ -334,7 +411,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
                 EmptyState(
                   title: tr("No media servers connected"),
                   body: tr(
-                    "Link Jellyfin, Emby, Plex, Nuvio, Stremio or Arvio on the Scrob web UI.",
+                    "Link Jellyfin, Emby, Plex, Nuvio, Stremio, Arvio or Silo on the Scrob web UI.",
                   ),
                   icon: Icons.dns_outlined,
                 ),
@@ -377,7 +454,8 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
                                 ),
                               ),
                               Text(
-                                '${connection.s('type')} · ${connection.s('url')}',
+                                '${connectionTypeLabel(connection)}'
+                                ' · ${connection.s('url')}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -394,8 +472,8 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
                             if (value == 'sync') _sync(id);
                             if (value == 'full') _sync(id, full: true);
                             if (value == 'push') _push(id);
-                            if (value == 'libraries') _libraries(id);
-                            if (value == 'delete') _delete(id);
+                            if (value == 'libraries') _libraries(connection);
+                            if (value == 'delete') _delete(connection);
                           },
                           itemBuilder: (_) => [
                             PopupMenuItem(
@@ -410,10 +488,11 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
                               value: 'push',
                               child: Text(tr("Push now")),
                             ),
-                            PopupMenuItem(
-                              value: 'libraries',
-                              child: Text(tr("Choose libraries")),
-                            ),
+                            if (hasLibraryPicker(connection))
+                              PopupMenuItem(
+                                value: 'libraries',
+                                child: Text(tr("Choose libraries")),
+                              ),
                             PopupMenuItem(
                               value: 'delete',
                               child: Text(tr("Delete")),
