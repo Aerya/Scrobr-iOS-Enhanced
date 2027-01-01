@@ -101,9 +101,9 @@ class AppState extends ChangeNotifier {
   // Bumped whenever the watch queue state is replaced (account change, clear,
   // load). An in-flight flush compares it and stops touching shared state.
   int _queueGeneration = 0;
-  // Keys the running flush has finished (sent or abandoned) whose removal
-  // from storage may still be pending. A reload that arrives meanwhile must
-  // not merge them back from the stored batch.
+  // Keys the running flush has finished (sent, already recorded or dropped as
+  // rejected) whose removal from storage may still be pending. A reload that
+  // arrives meanwhile must not merge them back from the stored batch.
   final Set<String> _watchFlushFinished = {};
   AppLifecycleListener? _lifecycle;
   String? sessionError;
@@ -1082,6 +1082,49 @@ class AppState extends ChangeNotifier {
   List<QueuedWatch> get watchSending => List.unmodifiable(_watchSending);
   int get watchPendingCount => _watchQueue.length + _watchSending.length;
 
+  /// Queued watches the server refused for good (400/422, or still not found
+  /// after several attempts). They are out of the queue; the screen shows one
+  /// notice until the user dismisses it or queues them again.
+  final List<QueuedWatch> _rejectedWatches = [];
+  List<QueuedWatch> get rejectedWatches => List.unmodifiable(_rejectedWatches);
+
+  /// The single message for a batch that dropped [count] rejected watches, or
+  /// null when nothing was rejected.
+  static String? watchRejectedMessage(int count) {
+    if (count <= 0) return null;
+    if (count == 1) {
+      return tr("A queued watch was rejected by the server and removed.");
+    }
+    return tr("{0} queued watches were rejected by the server and removed.", [
+      count,
+    ]);
+  }
+
+  /// Hides the notice about rejected watches and forgets them.
+  void dismissRejectedWatches() {
+    if (_rejectedWatches.isEmpty) return;
+    _rejectedWatches.clear();
+    notifyListeners();
+  }
+
+  /// Queues the watches the server rejected earlier again, from scratch
+  /// (their not-found attempts restart). Returns how many were queued.
+  int retryRejectedWatches() {
+    if (_rejectedWatches.isEmpty) return 0;
+    final actions = List<QueuedWatch>.of(_rejectedWatches);
+    _rejectedWatches.clear();
+    var queued = 0;
+    for (final action in actions) {
+      if (_enqueueWatch(
+        QueuedWatch(key: action.key, label: action.label, body: action.body),
+      )) {
+        queued++;
+      }
+    }
+    notifyListeners();
+    return queued;
+  }
+
   String get _watchQueueKey => '$_kWatchQueuePrefix$currentAccountKey';
 
   String _watchQueueKeyFor(String accountKey) =>
@@ -1094,13 +1137,19 @@ class AppState extends ChangeNotifier {
     final key = watchKeyFor(media);
     final body = watchBodyFor(media);
     if (key == null || body == null) return false;
-    if (_watchQueue.any((action) => action.key == key) ||
-        _watchSending.any((action) => action.key == key)) {
-      return true;
-    }
-    _watchQueue.add(
+    return _enqueueWatch(
       QueuedWatch(key: key, label: watchLabelFor(media), body: body),
     );
+  }
+
+  bool _enqueueWatch(QueuedWatch action) {
+    // An item already queued or being sent is left alone; it is already on
+    // its way, which is a success for the caller.
+    if (_watchQueue.any((queued) => queued.key == action.key) ||
+        _watchSending.any((queued) => queued.key == action.key)) {
+      return true;
+    }
+    _watchQueue.add(action);
     HapticFeedback.selectionClick();
     unawaited(_persistWatchQueue());
     _scheduleWatchFlush();
@@ -1236,6 +1285,7 @@ class AppState extends ChangeNotifier {
 
     final failed = <QueuedWatch>[];
     final sentActions = <QueuedWatch>[];
+    final rejectedActions = <QueuedWatch>[];
     var sent = 0;
     // Rewrites storage without an item that is no longer pending, but only
     // while this flush still owns the queue: a late flush never writes here.
@@ -1247,6 +1297,15 @@ class AppState extends ChangeNotifier {
           await _persistWatchQueue(accountKey: epoch);
         }),
       );
+    }
+
+    // An item this flush is done with (sent, already recorded or rejected):
+    // stops being pending at once and waits only for storage to catch up.
+    void finish(QueuedWatch action) {
+      _watchSending.remove(action);
+      _watchFlushFinished.add(action.key);
+      dropStored();
+      notifyListeners();
     }
 
     for (var i = 0; i < batch.length; i++) {
@@ -1261,13 +1320,37 @@ class AppState extends ChangeNotifier {
         await batchClient.post('/history', action.body);
         sent++;
         sentActions.add(action);
-        if (generation == _queueGeneration) {
-          _watchSending.remove(action);
-          _watchFlushFinished.add(action.key);
-          dropStored();
-          notifyListeners();
-        }
+        if (generation == _queueGeneration) finish(action);
       } catch (e) {
+        if (isDuplicateWatch(e)) {
+          // The play is already recorded at this time (409 duplicate_watch):
+          // the item is done, not rejected, so it is removed without a notice.
+          sentActions.add(action);
+          if (generation == _queueGeneration) finish(action);
+          continue;
+        }
+        if (isPermanentWatchRejection(e)) {
+          // The request itself is invalid, so the item is dropped on its own
+          // and the rest of the queue keeps going.
+          rejectedActions.add(action);
+          if (generation == _queueGeneration) finish(action);
+          continue;
+        }
+        if (isWatchNotFound(e)) {
+          // A 404 can be a temporary lookup or network failure in disguise:
+          // keep the item and try it again with the next backoff, moving on
+          // to the other items meanwhile. Only after several 404s is it
+          // dropped as rejected.
+          final attempts = action.notFoundAttempts + 1;
+          if (attempts >= maxWatchNotFoundAttempts) {
+            rejectedActions.add(action);
+            if (generation == _queueGeneration) finish(action);
+            continue;
+          }
+          if (generation == _queueGeneration) watchSyncError = friendlyError(e);
+          failed.add(action.withNotFoundAttempts(attempts));
+          continue;
+        }
         if (generation == _queueGeneration) watchSyncError = friendlyError(e);
         failed.addAll(batch.sublist(i));
         break;
@@ -1277,18 +1360,23 @@ class AppState extends ChangeNotifier {
     if (generation != _queueGeneration || currentAccountKey != epoch) {
       // The queue and sync flags now belong to someone else: never touch
       // them. The whole batch was stored when the flush started, so this late
-      // flush only removes what it sent from the owner's stored queue. When
-      // the live session is that same account again (switched away and back),
-      // also drop the sent items from the live queue.
-      await _persistQueueAfterFlush(epoch, sentActions);
+      // flush only removes what it sent, already recorded or abandoned from
+      // the owner's stored queue. When the live session is that same account
+      // again (switched away and back), also drop them from the live queue.
+      final gone = [...sentActions, ...rejectedActions];
+      await _persistQueueAfterFlush(epoch, gone);
       if (currentAccountKey == epoch) {
-        await _removeSentFromLiveQueue(sentActions);
+        await _removeSentFromLiveQueue(gone);
       }
       // A newer flush owns the finished set now; only clear it when none runs.
       if (!watchSyncing) _watchFlushFinished.clear();
       return;
     }
 
+    if (rejectedActions.isNotEmpty) {
+      _rejectedWatches.addAll(rejectedActions);
+      bumpHistory();
+    }
     _watchFlushFinished.clear();
     _watchSending.clear();
     watchSyncing = false;
@@ -1359,6 +1447,7 @@ class AppState extends ChangeNotifier {
     _watchQueue.clear();
     _watchSending.clear();
     _watchFlushFinished.clear();
+    _rejectedWatches.clear();
     lastWatchBatch = const [];
     watchFlushAt = null;
     lastWatchSyncAt = null;

@@ -76,7 +76,9 @@ also depends on your Android permissions and Obtainium settings.
 - Optimistic watch actions from Home: mark several episodes without waiting for
   each server sync; the row advances to the next real episode and the queued
   marks flush after 5 seconds of inactivity. A sync icon shows pending, sending
-  and last-batch state.
+  and last-batch state. A watch the server permanently rejects is dropped on
+  its own with one notice while the rest of the queue is still sent; temporary
+  failures keep the whole queue in order.
 - Discover: trending, now playing / on air, upcoming / new episodes, top rated,
   for you, hidden gems and streaming rows for movies and shows. Rows load
   independently. Opening the other tab starts its requests on demand.

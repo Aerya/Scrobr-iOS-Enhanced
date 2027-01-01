@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:scrobr/core/api.dart';
 import 'package:scrobr/core/watch_sync.dart';
 
 void main() {
@@ -33,6 +34,40 @@ void main() {
     expect(watchKeyFor({'type': 'movie'}), isNull);
   });
 
+  test('only 400 and 422 are permanent rejections', () {
+    for (final status in const [400, 422]) {
+      expect(
+        isPermanentWatchRejection(ApiException(status, 'rejected')),
+        isTrue,
+        reason: '$status',
+      );
+    }
+    for (final status in const [
+      0,
+      401,
+      403,
+      404,
+      408,
+      409,
+      429,
+      500,
+      502,
+      503,
+    ]) {
+      expect(
+        isPermanentWatchRejection(ApiException(status, 'retry later')),
+        isFalse,
+        reason: '$status',
+      );
+    }
+    expect(isPermanentWatchRejection(Exception('socket closed')), isFalse);
+    // A 404 can be a wrapped lookup/network failure; a 409 means recorded.
+    expect(isWatchNotFound(ApiException(404, 'x')), isTrue);
+    expect(isWatchNotFound(ApiException(400, 'x')), isFalse);
+    expect(isDuplicateWatch(ApiException(409, 'x')), isTrue);
+    expect(isDuplicateWatch(ApiException(404, 'x')), isFalse);
+  });
+
   test('the stored queue merge skips keys already queued or finished', () {
     QueuedWatch item(String key) =>
         QueuedWatch(key: key, label: key, body: const {});
@@ -42,5 +77,18 @@ void main() {
     final merged = mergeStoredWatchQueue(stored, skipKeys: {'a', 'b', 'c'});
     expect(merged.map((item) => item.key).toList(), ['d']);
     expect(mergeStoredWatchQueue(stored, skipKeys: const {}), stored);
+  });
+
+  test('the 404 attempt count round-trips and old items start at zero', () {
+    const old = {
+      'key': 'movie:9',
+      'label': 'Old',
+      'body': {'media_type': 'movie', 'tmdb_id': 9, 'completed': true},
+    };
+    expect(QueuedWatch.fromJson(old)!.notFoundAttempts, 0);
+    final counted = QueuedWatch.fromJson(old)!.withNotFoundAttempts(2);
+    expect(counted.notFoundAttempts, 2);
+    expect(QueuedWatch.fromJson(counted.toJson())!.notFoundAttempts, 2);
+    expect(counted.toJson()['not_found_attempts'], 2);
   });
 }
