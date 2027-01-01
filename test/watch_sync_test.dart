@@ -32,4 +32,15 @@ void main() {
     expect(watchBodyFor({'type': 'episode', 'tmdb_id': 9}), isNull);
     expect(watchKeyFor({'type': 'movie'}), isNull);
   });
+
+  test('the stored queue merge skips keys already queued or finished', () {
+    QueuedWatch item(String key) =>
+        QueuedWatch(key: key, label: key, body: const {});
+    final stored = [item('a'), item('b'), item('c'), item('d')];
+    // 'a' is queued, 'b' is being sent, 'c' was just finished by the flush
+    // and its removal from the stored batch is still pending.
+    final merged = mergeStoredWatchQueue(stored, skipKeys: {'a', 'b', 'c'});
+    expect(merged.map((item) => item.key).toList(), ['d']);
+    expect(mergeStoredWatchQueue(stored, skipKeys: const {}), stored);
+  });
 }

@@ -101,9 +101,10 @@ class AppState extends ChangeNotifier {
   // Bumped whenever the watch queue state is replaced (account change, clear,
   // load). An in-flight flush compares it and stops touching shared state.
   int _queueGeneration = 0;
-  // The generation at which an account's queue was explicitly discarded
-  // (logout). A flush that was already in flight must not recreate it.
-  final Map<String, int> _discardedQueues = {};
+  // Keys the running flush has finished (sent or abandoned) whose removal
+  // from storage may still be pending. A reload that arrives meanwhile must
+  // not merge them back from the stored batch.
+  final Set<String> _watchFlushFinished = {};
   AppLifecycleListener? _lifecycle;
   String? sessionError;
   List<SavedAccount> _accounts = const [];
@@ -812,6 +813,9 @@ class AppState extends ChangeNotifier {
     await _prefs.remove(_kApiKey);
     await _loadSession();
     await _rememberCurrentAccount();
+    // Signing in with a token is an account change: nothing from the
+    // previous session's queue may survive into it.
+    _clearWatchQueue();
     await _loadWatchQueue();
     notifyListeners();
   }
@@ -1002,7 +1006,6 @@ class AppState extends ChangeNotifier {
     bool notify = true,
     bool keepWatchQueue = true,
   }) async {
-    final owner = currentAccountKey;
     if (keepWatchQueue) {
       await _persistWatchQueue();
     } else {
@@ -1022,7 +1025,6 @@ class AppState extends ChangeNotifier {
     await _prefs.remove(_kApiKey);
     _watchedMovieIds.clear();
     _clearWatchQueue();
-    if (!keepWatchQueue) _discardedQueues[owner] = _queueGeneration;
     _clearGetCache();
     await _clearAccountReminders();
     if (notify) notifyListeners();
@@ -1138,15 +1140,40 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// Reloads the stored queue of the current account after a session refresh
+  /// or a reload. Items that are already queued or being sent stay where they
+  /// are: they are newer than anything in storage, which may be behind an
+  /// in-flight flush. Only stored items with a key not currently in memory are
+  /// added, keeping the stored order.
   Future<void> _loadWatchQueue() async {
+    final live = <String>{
+      for (final action in _watchSending) action.key,
+      for (final action in _watchQueue) action.key,
+    };
+    final stored = _readQueueFor(currentAccountKey);
+    if (watchSyncing) {
+      // The live queue and its sync flags belong to the running flush. A
+      // finished item may still sit in the stored batch until its removal is
+      // written; never merge it back either.
+      live.addAll(_watchFlushFinished);
+      _watchQueue.addAll(mergeStoredWatchQueue(stored, skipKeys: live));
+      if (_watchQueue.isNotEmpty) {
+        // The flush may finish with the queue listed in its own batch; make
+        // sure anything merged in is sent again rather than left idle.
+        _scheduleWatchFlush();
+      }
+      return;
+    }
+    // No flush is running: keep the items already queued in memory (they
+    // are newer than storage) and only add the stored ones that are missing,
+    // in their stored order. Account changes clear the queue first, so the
+    // stored queue read here always belongs to the current account.
     _watchTimer?.cancel();
     _watchTimer = null;
     _queueGeneration++;
-    _watchQueue.clear();
-    _watchSending.clear();
     watchSyncing = false;
     watchSyncError = null;
-    _watchQueue.addAll(_readQueueFor(currentAccountKey));
+    _watchQueue.addAll(mergeStoredWatchQueue(stored, skipKeys: live));
     if (_watchQueue.isNotEmpty) _scheduleWatchFlush();
   }
 
@@ -1201,16 +1228,31 @@ class AppState extends ChangeNotifier {
     _watchSending.addAll(batch);
     watchSyncing = true;
     watchSyncError = null;
+    _watchFlushFinished.clear();
     notifyListeners();
-    unawaited(_persistWatchQueue(accountKey: epoch));
+    // The whole batch is stored under its owner before the first request, so
+    // a flush that loses the live state can later only remove what it sent.
+    final storedBatch = _persistWatchQueue(accountKey: epoch);
 
     final failed = <QueuedWatch>[];
     final sentActions = <QueuedWatch>[];
     var sent = 0;
+    // Rewrites storage without an item that is no longer pending, but only
+    // while this flush still owns the queue: a late flush never writes here.
+    void dropStored() {
+      unawaited(
+        storedBatch.then((_) async {
+          if (generation != _queueGeneration) return;
+          if (currentAccountKey != epoch) return;
+          await _persistWatchQueue(accountKey: epoch);
+        }),
+      );
+    }
+
     for (var i = 0; i < batch.length; i++) {
       if (generation != _queueGeneration || currentAccountKey != epoch) {
-        // The account changed between items: stop and hand the rest back to
-        // the original account below.
+        // The account changed between items: stop and leave the rest to the
+        // owner's stored queue below.
         failed.addAll(batch.sublist(i));
         break;
       }
@@ -1221,7 +1263,8 @@ class AppState extends ChangeNotifier {
         sentActions.add(action);
         if (generation == _queueGeneration) {
           _watchSending.remove(action);
-          unawaited(_persistWatchQueue(accountKey: epoch));
+          _watchFlushFinished.add(action.key);
+          dropStored();
           notifyListeners();
         }
       } catch (e) {
@@ -1232,18 +1275,21 @@ class AppState extends ChangeNotifier {
     }
 
     if (generation != _queueGeneration || currentAccountKey != epoch) {
-      // The account changed while this flush was in flight. The queue and
-      // sync flags now belong to the new account: never touch them. Put the
-      // unsent items back under the account that owned them, keeping anything
-      // that account queued meanwhile, unless its owner logged out and
-      // discarded the queue.
-      final discardedAt = _discardedQueues[epoch];
-      if (discardedAt == null || discardedAt <= generation) {
-        await _persistQueueAfterFlush(epoch, sentActions, failed);
+      // The queue and sync flags now belong to someone else: never touch
+      // them. The whole batch was stored when the flush started, so this late
+      // flush only removes what it sent from the owner's stored queue. When
+      // the live session is that same account again (switched away and back),
+      // also drop the sent items from the live queue.
+      await _persistQueueAfterFlush(epoch, sentActions);
+      if (currentAccountKey == epoch) {
+        await _removeSentFromLiveQueue(sentActions);
       }
+      // A newer flush owns the finished set now; only clear it when none runs.
+      if (!watchSyncing) _watchFlushFinished.clear();
       return;
     }
 
+    _watchFlushFinished.clear();
     _watchSending.clear();
     watchSyncing = false;
     lastWatchBatch = batch;
@@ -1264,33 +1310,46 @@ class AppState extends ChangeNotifier {
     if (sent > 0) bumpHistory();
   }
 
-  /// Rewrites the stored queue of [accountKey] after a flush that no longer
-  /// owns the live state: the currently stored queue minus the items this
-  /// flush sent, merged with the unsent ones. Anything the account queued
-  /// meanwhile stays; items already sent never come back.
+  /// Drops [sent] from the stored queue of [accountKey] after a flush that no
+  /// longer owns the live state. The whole batch was already written to
+  /// storage when the flush started, so a late flush only ever REMOVES what
+  /// it sent: the stored queue stays what it is otherwise. Nothing derived
+  /// from the live session is ever added back, so an item a newer flush has
+  /// already sent (account A -> B -> A) cannot return, and an account that
+  /// logged out is not recreated.
   Future<void> _persistQueueAfterFlush(
     String accountKey,
     List<QueuedWatch> sent,
-    List<QueuedWatch> unsent,
   ) async {
-    final key = _watchQueueKeyFor(accountKey);
     final sentKeys = {for (final action in sent) action.key};
-    final merged = <String, QueuedWatch>{};
-    for (final action in _readQueueFor(accountKey)) {
-      if (sentKeys.contains(action.key)) continue;
-      merged[action.key] = action;
-    }
-    for (final action in unsent) {
-      merged[action.key] = action;
-    }
-    if (merged.isEmpty) {
+    if (sentKeys.isEmpty) return;
+    final key = _watchQueueKeyFor(accountKey);
+    final remaining = [
+      for (final action in _readQueueFor(accountKey))
+        if (!sentKeys.contains(action.key)) action,
+    ];
+    if (remaining.isEmpty) {
       await _prefs.remove(key);
       return;
     }
     await _prefs.setString(
       key,
-      jsonEncode([for (final action in merged.values) action.toJson()]),
+      jsonEncode([for (final action in remaining) action.toJson()]),
     );
+  }
+
+  /// The account switched away and back while the old flush was in flight,
+  /// so the live queue belongs to that same account again: drop anything the
+  /// old flush sent after the reload may have put back in memory.
+  Future<void> _removeSentFromLiveQueue(List<QueuedWatch> sent) async {
+    if (sent.isEmpty) return;
+    final sentKeys = {for (final action in sent) action.key};
+    final before = _watchQueue.length;
+    _watchQueue.removeWhere((action) => sentKeys.contains(action.key));
+    if (_watchQueue.length != before) {
+      await _persistWatchQueue();
+      notifyListeners();
+    }
   }
 
   void _clearWatchQueue() {
@@ -1299,6 +1358,7 @@ class AppState extends ChangeNotifier {
     _queueGeneration++;
     _watchQueue.clear();
     _watchSending.clear();
+    _watchFlushFinished.clear();
     lastWatchBatch = const [];
     watchFlushAt = null;
     lastWatchSyncAt = null;

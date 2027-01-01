@@ -28,6 +28,18 @@ class QueuedWatch {
   }
 }
 
+/// The stored queue items to merge into the live queue: keeping the stored
+/// order, every item whose key is not in [skipKeys] (already queued, being
+/// sent, or finished by the running flush and only waiting for its removal
+/// from the stored batch to be written).
+List<QueuedWatch> mergeStoredWatchQueue(
+  List<QueuedWatch> stored, {
+  required Set<String> skipKeys,
+}) => [
+  for (final action in stored)
+    if (!skipKeys.contains(action.key)) action,
+];
+
 /// Turns a Home episode/movie into the payload the history endpoint expects.
 Map<String, dynamic>? watchBodyFor(Map<String, dynamic> media) {
   final type = normalizedMediaType(media);
