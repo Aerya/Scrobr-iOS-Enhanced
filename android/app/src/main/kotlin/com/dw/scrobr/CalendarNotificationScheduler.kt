@@ -108,8 +108,19 @@ object CalendarNotificationScheduler {
             if (!CalendarNotificationStore.categoryEnabled(context, entry.mediaType)) {
                 continue
             }
-            if (entry.firedAt != null) continue
-            val plan = firePlanOrNull(context, entry, now) ?: continue
+            val plan = when (val due = SnoozePlan.schedulable(entry, now)) {
+                // Unfired entries always go through the original rule
+                // (exact times within the 15-day horizon, the date/fallback
+                // plan and the catch-up window), exactly as before snoozing.
+                SnoozePlan.Schedulable.ByPlan -> firePlanOrNull(context, entry, now)
+                // A pending snooze keeps its own alarm time, whatever its
+                // release date.
+                is SnoozePlan.Schedulable.At -> FirePlan(due.at, catchUp = false)
+                // A snooze missed while the phone was off fires once soon
+                // after; an in-flight catch-up is not moved again (below).
+                SnoozePlan.Schedulable.Late -> FirePlan(now + CATCH_UP_DELAY_MS, catchUp = true)
+                SnoozePlan.Schedulable.Never -> null
+            } ?: continue
             desired[entry.key] = plan
         }
 
@@ -159,6 +170,49 @@ object CalendarNotificationScheduler {
         )
         return desired.size
     }
+
+    /**
+     * Snoozes [entry] by [delaySeconds]: the same stored row keeps its key,
+     * title, text, media ids and origin, and its exact alarm moves to
+     * [now] + delay. SnoozePlan marks the row fired until then so the refresh
+     * chain does not schedule a second alarm for it, and the receiver puts it
+     * back when the snoozed alarm delivers. Returns the new fire time.
+     */
+    fun snooze(
+        context: Context,
+        entry: CalendarNotificationEntry,
+        delaySeconds: Int,
+        now: Long = System.currentTimeMillis(),
+    ): Long {
+        val snoozed = SnoozePlan.arm(entry, delaySeconds, now)
+        val at = snoozed.exactAt!!
+        CalendarNotificationStore.put(context, snoozed)
+        val scheduled = CalendarNotificationStore.scheduled(context)
+        scheduled[entry.key]?.let { cancelAlarm(context, it) }
+        val notificationId = CalendarNotificationStore.notificationIdFor(
+            context,
+            entry.key,
+        )
+        val exact = scheduleAlarm(context, entry.key, notificationId, at)
+        scheduled[entry.key] = CalendarNotificationStore.ScheduledAlarm(
+            key = entry.key,
+            at = at,
+            exact = exact,
+            notificationId = notificationId,
+        )
+        CalendarNotificationStore.saveScheduled(context, scheduled)
+        NotificationLog.add(
+            context,
+            "scheduler",
+            "snoozed ${entry.mediaType} key=${entry.key} " +
+                "until ${CalendarTime.format(at)} exact=$exact",
+        )
+        return at
+    }
+
+    /** The row a snoozed alarm delivers; see SnoozePlan.delivered. */
+    fun snoozeDue(entry: CalendarNotificationEntry): CalendarNotificationEntry =
+        SnoozePlan.delivered(entry)
 
     /**
      * The epoch an entry should fire at, or null when it is already past.

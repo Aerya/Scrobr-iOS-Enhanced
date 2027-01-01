@@ -21,6 +21,7 @@ object CalendarNotificationStore {
     private const val NEXT_ID_KEY = "flutter.scrobr_notification_next_id"
     const val LAST_SYNC_KEY = "flutter.scrobr_notification_last_sync"
     const val LAST_ERROR_KEY = "flutter.scrobr_notification_last_error"
+    const val CACHED_ME_KEY = "flutter.scrobr_cached_me:"
     private const val MAX_ENTRIES = 400
     private const val MAX_IDS = 400
     private const val DAY_MS = 24 * 60 * 60 * 1000L
@@ -118,7 +119,8 @@ object CalendarNotificationStore {
         val current = entries(context).associateBy { it.key }.toMutableMap()
         val freshKeys = incoming.map { it.key }.toSet()
         current.entries.removeAll { (key, entry) ->
-            entry.origin == origin && key !in freshKeys
+            entry.origin == origin && key !in freshKeys &&
+                !SnoozePlan.survivesRefresh(entry)
         }
         mergeInto(current, incoming, origin)
         save(context, current.values.toList())
@@ -147,6 +149,12 @@ object CalendarNotificationStore {
         val now = System.currentTimeMillis()
         for (entry in incoming) {
             val old = current[entry.key]
+            if (SnoozePlan.pendingSnoozeWins(old, entry)) {
+                // A pending snooze keeps its alarm time and stays as stored;
+                // only a refresh that has nothing left for it may drop it,
+                // which the caller's upsert already decided before mergeInto.
+                continue
+            }
             val sameRelease = old != null && old.releaseDate == entry.releaseDate
             current[entry.key] = entry.copy(
                 origin = origin,
@@ -178,7 +186,12 @@ object CalendarNotificationStore {
         save(context, current)
     }
 
-    fun markFired(context: Context, key: String, at: Long = System.currentTimeMillis()) {
+    /** Marks [key] fired at [at]; the rest of the row is left as it is. */
+    fun markFired(
+        context: Context,
+        key: String,
+        at: Long = System.currentTimeMillis(),
+    ) {
         val entry = find(context, key) ?: return
         put(context, entry.copy(firedAt = at))
     }
@@ -192,7 +205,7 @@ object CalendarNotificationStore {
                 entry.firedAt != null && now - entry.firedAt > 2 * DAY_MS
             val staleTest = entry.origin == ORIGIN_TEST &&
                 (entry.firedAt != null || now - entry.updatedAt > 12 * 60 * 60 * 1000L)
-            tooOld || firedLongAgo || staleTest
+            !SnoozePlan.keepsEntry(entry) && (tooOld || firedLongAgo || staleTest)
         }.sortedBy { it.releaseDate }
         val bounded = if (kept.size > MAX_ENTRIES) kept.takeLast(MAX_ENTRIES) else kept
         save(context, bounded)

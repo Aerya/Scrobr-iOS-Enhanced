@@ -19,6 +19,7 @@ import '../core/fonts.dart';
 import '../core/format.dart';
 import '../core/friendly_error.dart';
 import '../core/nav.dart';
+import '../core/shared_exports.dart';
 import '../core/theme.dart';
 import '../core/tracker_imports.dart';
 import '../l10n/strings.dart';
@@ -241,15 +242,20 @@ class _SettingsScreenState extends State<SettingsScreen>
 
   Future<void> _exportData() async {
     setState(() => _exporting = true);
+    File? file;
     try {
       final app = ScrobScope.of(context);
       final bytes = await app.getBytes('/export/data');
       final dir = await getTemporaryDirectory();
+      // Drop copies left by earlier exports, except the newest one, which
+      // a previous share target may still be opening.
+      final newest = await SharedExports.newestShareableCopy(dir);
+      await SharedExports.cleanStale(dir, protect: {?newest});
       final stamp = DateTime.now().toIso8601String().replaceAll(
         RegExp(r'[:.]'),
         '-',
       );
-      final file = File('${dir.path}/scrob-export-$stamp.zip');
+      file = File('${dir.path}/scrob-export-$stamp.zip');
       await file.writeAsBytes(bytes, flush: true);
       if (!mounted) return;
       await SharePlus.instance.share(
@@ -258,7 +264,14 @@ class _SettingsScreenState extends State<SettingsScreen>
           subject: tr("Scrob data export"),
         ),
       );
+      // There is no signal that the chosen target has finished reading the
+      // file, so it stays until the next export or app start deletes it.
+      file = null;
     } catch (e) {
+      // Sharing failed before the sheet opened, so no target can be reading
+      // the copy; delete it now.
+      final copy = file;
+      if (copy != null) await SharedExports.removeQuietly(copy.path);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

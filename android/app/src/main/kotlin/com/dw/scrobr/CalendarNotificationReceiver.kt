@@ -37,25 +37,41 @@ class CalendarNotificationReceiver : BroadcastReceiver() {
             CalendarNotificationStore.removeScheduled(context, key)
             return
         }
-        if (entry.firedAt != null) {
+        val snoozed = SnoozePlan.isSnoozed(entry)
+        if (entry.firedAt != null && !snoozed) {
             NotificationLog.add(context, "alarm", "duplicate skipped key=$key")
             CalendarNotificationStore.removeScheduled(context, key)
             return
         }
+        val due = if (snoozed) {
+            CalendarNotificationScheduler.snoozeDue(entry)
+        } else {
+            entry
+        }
 
-        val test = entry.origin == CalendarNotificationStore.ORIGIN_TEST
+        val test = due.origin == CalendarNotificationStore.ORIGIN_TEST
         val expected = CalendarNotificationStore.scheduled(context)[key]?.at
-            ?: entry.exactAt
+            ?: due.exactAt
             ?: System.currentTimeMillis()
         val lateBy = (System.currentTimeMillis() - expected).coerceAtLeast(0L)
-        val posted = CalendarNotifier.post(context, entry, test = test)
+        val posted = CalendarNotifier.post(context, due, test = test)
         CalendarNotificationStore.removeScheduled(context, key)
         if (posted) {
-            CalendarNotificationStore.markFired(context, key)
+            if (snoozed) {
+                // Store exactly the delivered row (fired, no longer snoozed):
+                // it must never be scheduled again, or the notification would
+                // repeat after every app start, sync and worker run.
+                CalendarNotificationStore.put(
+                    context,
+                    SnoozePlan.deliveredStored(entry, System.currentTimeMillis()),
+                )
+            } else {
+                CalendarNotificationStore.markFired(context, key)
+            }
             NotificationLog.add(
                 context,
                 "alarm",
-                "delivered ${entry.mediaType} key=$key late=${lateBy}ms test=$test",
+                "delivered ${due.mediaType} key=$key late=${lateBy}ms test=$test",
             )
         } else {
             NotificationLog.add(
