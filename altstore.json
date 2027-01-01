@@ -15,6 +15,16 @@
       "tintColor": "5C4EE7",
       "versions": [
         {
+          "version": "1.13.9",
+          "buildVersion": "51",
+          "date": "2027-01-01T08:40:31.583530+00:00",
+          "downloadURL": "https://github.com/Aerya/Scrobr-iOS-Enhanced/releases/download/ios-v1.13.9/Scrobr.ipa",
+          "localizedDescription": "Scrobr iOS 1.13.9 (build 51) - Tableau de bord personnalisable, historique ciblé, réglages anti-spoilers et rappels par compte.",
+          "size": 11220931,
+          "minOSVersion": "15.0",
+          "sha256": "835da6373b451afabdd204d06dd941de67f98345a7fd11a29f68c5111d684d71"
+        },
+        {
           "version": "1.13.6",
           "buildVersion": "40",
           "date": "2026-12-18T06:29:06.242909+00:00",
