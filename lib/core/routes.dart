@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../screens/episode_screen.dart';
 import '../screens/movie_screen.dart';
 import '../screens/show_screen.dart';
 
@@ -10,3 +11,15 @@ Route<void> movieRoute(int tmdbId) =>
 
 Route<void> showRoute(int tmdbId) =>
     MaterialPageRoute<void>(builder: (_) => ShowScreen(tmdbId: tmdbId));
+
+Route<void> episodeRoute(
+  int showTmdbId, {
+  required int seasonNumber,
+  required int episodeNumber,
+}) => MaterialPageRoute<void>(
+  builder: (_) => EpisodeScreen(
+    showTmdbId: showTmdbId,
+    seasonNumber: seasonNumber,
+    episodeNumber: episodeNumber,
+  ),
+);

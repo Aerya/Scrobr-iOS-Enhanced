@@ -70,11 +70,28 @@ widgets also fall back to the public TMDB/TVDB URL if the proxy fails.
 
 ## Data
 
-- Native export: `GET /export/data` ZIP, shared via Android.
+- Native export: `GET /export/data` ZIP, shared via Android. The temporary
+  copy in the app's temp folder is removed when sharing fails or is replaced
+  by the next export or app start; the newest copy is kept for the share
+  target that may still be reading it. Only `scrob-export-*.zip` and
+  `scrob_backup_*.bak` copies are ever deleted.
 - Native import: `.zip` picker → `POST /export/import`.
 - On 2.43.2, new Scrob exports include dropped shows and movies. Android
   requests watched-data import, which also restores those entries when present.
 - Native admin backup/restore: `.bak` file.
+- Scheduled backups: `scrobr-backup-<host>-<address hash>-<date>.bak` written
+  through a verified temporary name; pruning keeps the newest backups of the
+  same server only (matching host and full address hash) and never deletes a
+  file whose server the name does not tell.
+
+## Notifications
+
+- Calendar-release notifications are native. Tapping one opens the released
+  movie or episode page, from a cold start and while the app is running.
+  **Snooze 1h** re-posts the same notification an hour later with its own
+  title, text and media ids. **Mark watched** is sent through `POST /history`
+  with the tap time as `watched_at`; when the server cannot be reached the
+  mark is retried later by WorkManager for the same account only.
 
 ## Signing / release
 

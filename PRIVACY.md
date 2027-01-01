@@ -45,6 +45,14 @@ Scrobr stores the following in the app's private Android storage:
   lookups it cached. The log records request paths and status codes, the
   server host name, your display name, the phone's time zone and the IDs the
   phone assigns to its own notifications, never tokens or API keys.
+  **Mark watched** on a release notification that could not reach your server
+  is queued for retry with Android WorkManager: the queued job holds the
+  media ids, the tap time and the account's non-secret identifier (`server`
+  plus your user ID, or a short hash of the credential when the session has
+  no user ID), never the token or API key. The queued mark is sent only while
+  that same account is still signed in and is dropped if you sign out or
+  switch account. If the server rejects it, a short "Not marked watched"
+  notification is shown.
   Reminders belong to the session that created them: logging out, switching
   account or an expired sign-in clears the stored entries, pending alarms,
   posted notifications and the cached calendar; notification settings stay.
@@ -174,9 +182,21 @@ backup from your Scrob server and writes it to that folder using Android's
 Storage Access Framework. The backup contains your server's data and is not
 encrypted by Scrobr. The app does not upload it anywhere else. Backup files
 remain until you delete them or remove the folder. Scrobr keeps up to the
-number of backups you set and deletes older ones. The server admin panel can
+number of backups you set and deletes older ones only for the same server
+(the file name carries the host and a short hash of the server address, as
+`scrobr-backup-<host>-<hash>-<date>.bak`); files whose server cannot be read
+from the name — backups named by older versions, another server's backups,
+or anything else in the folder — are never deleted. A backup is written under a temporary `.part` name, checked and
+renamed; if the folder cannot rename, it is copied and the temporary file is
+removed. The server admin panel can
 also save a database backup directly to the app's temporary storage and hand
-it to Android's share sheet, where you choose where it goes.
+it to Android's share sheet, where you choose where it goes. The temporary
+copies of exports (`scrob-export-*.zip`) and database backups
+(`scrob_backup_*.bak`) in the app's temporary folder are deleted when sharing
+fails, and leftovers from earlier runs are deleted on the next export or when
+the app starts. The newest copy is kept until then, because Android does not
+report when the app or contact you picked has finished reading it. Files with
+any other name are never touched.
 
 ## Sharing
 

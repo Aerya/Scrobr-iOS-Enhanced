@@ -31,10 +31,20 @@ class MainActivity : FlutterActivity() {
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, deepLinkChannelName)
                 .also { channel ->
                     channel.setMethodCallHandler { call, result ->
-                        if (call.method == "getInitialLink") {
-                            result.success(intent?.data?.toString())
-                        } else {
-                            result.notImplemented()
+                        when (call.method) {
+                            "getInitialLink" -> {
+                                val target = notificationTarget(intent)
+                                if (target != null) {
+                                    result.success(target.toMap())
+                                } else {
+                                    result.success(intent?.data?.toString())
+                                }
+                            }
+                            "consumeLaunch" -> {
+                                consumeNotificationTarget()
+                                result.success(null)
+                            }
+                            else -> result.notImplemented()
                         }
                     }
                 }
@@ -174,7 +184,94 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        deepLinkChannel?.invokeMethod("link", intent.data?.toString())
+        // notificationTarget already returns null for an intent that came from
+        // Recents (FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY); consume it as well.
+        val target = notificationTarget(intent)
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) {
+            consumeNotificationTarget()
+        }
+        if (target != null) {
+            deepLinkChannel?.invokeMethod("notification", target.toMap())
+        } else {
+            deepLinkChannel?.invokeMethod("link", intent.data?.toString())
+        }
+    }
+
+    /**
+     * Reads the notification's ids from the intent's extras as typed values
+     * only (String, Long, Int, ...), never getSerializableExtra: this activity
+     * is exported, so the parcel's class markers would be attacker-controlled
+     * and deserialising them is unsafe. A malformed parcel is caught and
+     * treated as no target, so it cannot crash the app.
+     */
+    private fun notificationTarget(intent: Intent?): ReleaseNotificationTarget? {
+        if (intent == null) return null
+        // Reopening from Recents redelivers the original launch intent, extras
+        // and all (setIntent does not survive process death), with this flag:
+        // its notification target was handled when it first arrived.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        return try {
+            ReleaseNotificationTarget.parse { name -> readTyped(intent, name) }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun readTyped(intent: Intent, name: String): Any? = when (name) {
+        CalendarNotifier.EXTRA_MEDIA_TYPE -> typedString(intent, name)
+        CalendarNotifier.EXTRA_TMDB_ID,
+        CalendarNotifier.EXTRA_SHOW_TMDB_ID,
+        -> typedLong(intent, name)
+        CalendarNotifier.EXTRA_SEASON_NUMBER,
+        CalendarNotifier.EXTRA_EPISODE_NUMBER,
+        -> typedInt(intent, name)
+        else -> null
+    }
+
+    private fun typedString(intent: Intent, name: String): String? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getStringExtra(name)
+        } else {
+            val raw = intent.extras?.get(name)
+            raw as? String
+        }
+
+    private fun typedLong(intent: Intent, name: String): Long? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getLongExtra(name, Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }
+        } else {
+            val raw = intent.extras?.get(name)
+            raw as? Long
+        }
+
+    private fun typedInt(intent: Intent, name: String): Int? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getIntExtra(name, Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }
+        } else {
+            val raw = intent.extras?.get(name)
+            raw as? Int
+        }
+
+    /**
+     * Drops the notification target from the launch intent once handled: the
+     * extras are removed with the same types they came with, and the
+     * identification action is cleared, so reopening the app from Recents, a
+     * rotation or an engine restart never opens the page again. A VIEW link
+     * (intent.data) is left untouched for deep-link handling.
+     */
+    private fun consumeNotificationTarget() {
+        val launch = intent ?: return
+        // The extras are read directly (typedString/typedLong/typedInt), not
+        // through notificationTarget, which refuses intents from Recents.
+        val hasExtras = CalendarNotifier.EXTRA_MEDIA_TYPE.let {
+            typedString(launch, it) != null || typedLong(launch, CalendarNotifier.EXTRA_TMDB_ID) != null
+        }
+        if (!hasExtras) return
+        val cleaned = Intent(launch.action, launch.data)
+        if (launch.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) {
+            cleaned.addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+        }
+        setIntent(cleaned)
     }
 
     private fun syncEntries(call: MethodCall, result: MethodChannel.Result) {
