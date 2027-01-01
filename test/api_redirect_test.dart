@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -345,5 +346,113 @@ void main() {
             .having((error) => error.path, 'path', isEmpty),
       ),
     );
+  });
+
+  test('a body that stops sending after its headers times out', () async {
+    var calls = 0;
+    final client = ApiClient(
+      baseUrl: 'https://scrob.example/api/proxy',
+      apiKey: _apiKey,
+      idleTimeout: const Duration(milliseconds: 30),
+      client: MockClient.streaming((request, bodyStream) async {
+        await bodyStream.drain<void>();
+        calls++;
+        // Headers are in; the server sends three bytes and then stalls.
+        final silent = StreamController<List<int>>();
+        silent.add([123]);
+        silent.add([34]);
+        silent.add([58]);
+        return http.StreamedResponse(
+          Stream<List<int>>.multi((controller) {
+            controller.addStream(silent.stream);
+          }),
+          200,
+        );
+      }),
+    );
+
+    // A POST never retries, so the error observed here is the body timeout.
+    Object? error;
+    try {
+      await client.post('/events');
+    } catch (e) {
+      error = e;
+    }
+    expect(
+      error,
+      isA<ApiException>()
+          .having((e) => e.status, 'status', 0)
+          .having((e) => e.message, 'message', contains('timed out')),
+    );
+    expect(calls, 1);
+  });
+
+  test('a body that stalls between redirects times out too', () async {
+    var calls = 0;
+    final client = ApiClient(
+      baseUrl: 'https://scrob.example/api/proxy',
+      apiKey: _apiKey,
+      idleTimeout: const Duration(milliseconds: 30),
+      client: MockClient.streaming((request, bodyStream) async {
+        await bodyStream.drain<void>();
+        calls++;
+        final silent = StreamController<List<int>>();
+        silent.add([60]);
+        return http.StreamedResponse(
+          Stream<List<int>>.multi((controller) {
+            controller.addStream(silent.stream);
+          }),
+          302,
+          headers: {'location': '/api/proxy/b'},
+        );
+      }),
+    );
+
+    // The drain of a stalled redirect body must end at the idle limit.
+    Object? error;
+    try {
+      await client.get('/a');
+    } catch (e) {
+      error = e;
+    }
+    expect(
+      error,
+      isA<ApiException>()
+          .having((e) => e.status, 'status', 0)
+          .having((e) => e.message, 'message', contains('timed out')),
+    );
+    // GET tried twice (the timeout is retryable), and neither attempt moved
+    // past the stalled redirect body.
+    expect(calls, 2);
+  });
+
+  test('a large body that keeps arriving is not cut off', () async {
+    final client = ApiClient(
+      baseUrl: 'https://scrob.example/api/proxy',
+      apiKey: _apiKey,
+      idleTimeout: const Duration(milliseconds: 40),
+      client: MockClient.streaming((request, bodyStream) async {
+        await bodyStream.drain<void>();
+        // One chunk every 10 ms: no gap comes near the 40 ms idle limit, even
+        // though the transfer as a whole lasts longer than that limit.
+        Stream<List<int>> spaced() async* {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          yield utf8.encode('[{"chunk":1}');
+          for (var i = 2; i <= 5; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+            yield utf8.encode(',{"chunk":$i}');
+          }
+          yield utf8.encode(']');
+        }
+
+        return http.StreamedResponse(spaced(), 200);
+      }),
+    );
+
+    // Five chunks 10 ms apart: the whole transfer outlives the idle limit
+    // three times over, yet no single gap is idle.
+    final response = await client.post('/events') as List<dynamic>;
+    expect(response, hasLength(5));
+    expect(response.last, {'chunk': 5});
   });
 }

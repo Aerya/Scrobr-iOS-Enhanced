@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -88,6 +89,7 @@ class ApiClient {
     this.apiKey,
     http.Client? client,
     this.timeout = apiTimeout,
+    this.idleTimeout = apiIdleTimeout,
   }) : baseUrl = baseUrl.replaceAll(RegExp(r'/+$'), ''),
        _http = client ?? http.Client();
 
@@ -99,7 +101,15 @@ class ApiClient {
   final String baseUrl;
   final String? token;
   final String? apiKey;
+
+  /// Limit for waiting on response headers (and on each redirect hop).
   final Duration timeout;
+
+  /// Longest silence tolerated while a response body is being read, between
+  /// two chunks. It is an idle limit, not a limit on the whole transfer: a
+  /// server that sends headers and then stalls fails, while a slow download
+  /// that keeps producing bytes does not.
+  final Duration idleTimeout;
   final http.Client _http;
 
   Future<http.StreamedResponse> _sendRequest(http.BaseRequest request) => _http
@@ -188,12 +198,21 @@ class ApiClient {
   /// Builds the final response inside the transport error boundary, so a
   /// connection dropped while the body is read surfaces as an ApiException
   /// with status 0 and GET's retry policy still applies.
+  /// A body that stalls after its headers fails the same way.
   Future<http.Response> _completeResponse(
     http.StreamedResponse streamed,
     String path,
   ) async {
     try {
-      return await http.Response.fromStream(streamed);
+      return http.Response.bytes(
+        await _readBody(streamed.stream, path),
+        streamed.statusCode,
+        request: streamed.request,
+        headers: streamed.headers,
+        isRedirect: streamed.isRedirect,
+        persistentConnection: streamed.persistentConnection,
+        reasonPhrase: streamed.reasonPhrase,
+      );
     } on ApiException {
       rethrow;
     } catch (error) {
@@ -201,12 +220,67 @@ class ApiClient {
     }
   }
 
+  /// Collects a response body, failing with the usual timeout error when the
+  /// server stops sending for [idleTimeout]. Every chunk restarts the wait, so
+  /// only a stalled body times out, never a large one that is progressing.
+  Future<Uint8List> _readBody(Stream<List<int>> stream, String path) async {
+    try {
+      // The idle timer restarts on every chunk: it fails only when no chunk
+      // arrives for the idle limit, never because a large body takes a while.
+      return await http.ByteStream(_idleTimeout(stream)).toBytes();
+    } on TimeoutException catch (_) {
+      throw ApiException(0, tr("Request timed out"), path);
+    }
+  }
+
+  /// Fails a body with a [TimeoutException] when no chunk arrives for
+  /// [idleTimeout]. Unlike [Stream.timeout] this keeps delivering chunks
+  /// immediately (no per-chunk timer has to run before an event passes), and
+  /// cancels the source on a stall.
+  Stream<List<int>> _idleTimeout(Stream<List<int>> source) {
+    late StreamController<List<int>> out;
+    StreamSubscription<List<int>>? sub;
+    Timer? timer;
+    void arm() {
+      timer?.cancel();
+      timer = Timer(idleTimeout, () {
+        sub?.cancel();
+        if (!out.isClosed) {
+          out.addError(TimeoutException('Response body idle'));
+          out.close();
+        }
+      });
+    }
+
+    out = StreamController<List<int>>(
+      onListen: () {
+        sub = source.listen(
+          (chunk) {
+            arm();
+            out.add(chunk);
+          },
+          onError: out.addError,
+          onDone: () {
+            timer?.cancel();
+            out.close();
+          },
+        );
+        arm();
+      },
+      onCancel: () {
+        timer?.cancel();
+        sub?.cancel();
+      },
+    );
+    return out.stream;
+  }
+
   Future<void> _drainRedirect(
     http.StreamedResponse streamed,
     String path,
   ) async {
     try {
-      await streamed.stream.drain<void>();
+      await _readBody(streamed.stream, path);
     } on ApiException {
       rethrow;
     } catch (error) {
