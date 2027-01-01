@@ -174,7 +174,7 @@ class CalendarNotificationDebugLog {
 
 /// Bridge to the native release-notification scheduler, alarm receiver and
 /// debug log. Everything here is a no-op with a clear log entry on platforms
-/// without the Android implementation.
+/// without a native implementation.
 class CalendarNotifications {
   static const MethodChannel _channel = MethodChannel(
     'com.dw.scrobr/notifications',
@@ -257,6 +257,15 @@ class CalendarNotifications {
           'exact=${summary['exact']} fallback=${summary['fallback']}',
     );
     return summary;
+  }
+
+  /// Clears every native release reminder that belongs to the current
+  /// account: pending alarms, posted notifications, stored entries and the
+  /// cached calendar. Notification settings are kept. No-op without the
+  /// native plugin.
+  static Future<void> clearEntries() async {
+    CalendarNotificationDebugLog.add('clearEntries', 'request');
+    await _invoke<void>('clearEntries');
   }
 
   static Future<bool> reschedule() async {

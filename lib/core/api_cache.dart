@@ -23,6 +23,9 @@ class ApiCache {
   final Map<String, ApiCacheEntry> _memory = {};
   static const _limit = 64;
 
+  /// Prefix of every persisted row: `scrobr_get_cache:<account>:<key>`.
+  static const persistedPrefix = 'scrobr_get_cache:';
+
   ApiCacheEntry? lookup(String key, Duration ttl) {
     final cached = _memory[key];
     if (cached != null && DateTime.now().difference(cached.at) < ttl) {
@@ -60,11 +63,11 @@ class ApiCache {
   void clear() {
     _memory.clear();
     for (final key in _prefs.getKeys().toList()) {
-      if (key.startsWith('scrobr_get_cache:')) {
+      if (key.startsWith(persistedPrefix)) {
         unawaited(_prefs.remove(key));
       }
     }
   }
 
-  String _persistedKey(String key) => 'scrobr_get_cache:$_accountKey:$key';
+  String _persistedKey(String key) => '$persistedPrefix$_accountKey:$key';
 }

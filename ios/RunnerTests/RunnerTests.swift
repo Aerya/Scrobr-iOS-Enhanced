@@ -20,6 +20,23 @@ final class RunnerTests: XCTestCase {
                    ["group.net.aerya.scrobr"])
   }
 
+  @MainActor func testClearEntriesKeepsCalendarPreferences() async {
+    let prefs = UserDefaults.standard
+    let fields = ["entries", "lastSchedule", "lastSync", "notificationError", "tvmaze"]
+    let setting = "flutter.scrobr_notification_minutes"
+    let original = prefs.object(forKey: setting)
+    defer { prefs.set(original, forKey: setting) }
+    prefs.set(480, forKey: setting)
+    for field in fields { prefs.set(1, forKey: "scrobr.ios." + field) }
+    let result: Any? = await withCheckedContinuation { continuation in
+      ScrobrNative.shared.notificationCall("clearEntries", [:]) { continuation.resume(returning: $0) }
+    }
+    XCTAssertNil(result)
+    for field in fields { XCTAssertNil(prefs.object(forKey: "scrobr.ios." + field)) }
+    XCTAssertEqual(prefs.integer(forKey: setting), 480)
+    if WidgetStore.fileURL() != nil { XCTAssertEqual(WidgetStore.read()?.releases.count, 0) }
+  }
+
   func testDateOnlyIsNotAnInstant() {
     XCTAssertNil(ScrobrNative.shared.parseInstant("2026-12-05"))
     XCTAssertNil(ScrobrNative.shared.parseInstant("invalid"))

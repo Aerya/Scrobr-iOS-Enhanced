@@ -30,10 +30,15 @@ class CalendarTimeTest {
 
     @Test
     fun clampsMinutesAfterMidnight() {
-        val date = CalendarTime.millisAtLocal("2026-12-04", 9 * 60)
+        val last = CalendarTime.millisAtLocal("2026-12-04", 24 * 60 - 1)
         val clamped = CalendarTime.millisAtLocal("2026-12-04", 5000)
-        assertNotNull(date)
+        val first = CalendarTime.millisAtLocal("2026-12-04", 0)
+        val negative = CalendarTime.millisAtLocal("2026-12-04", -5)
+        assertNotNull(last)
         assertNotNull(clamped)
-        assertEquals(date, clamped)
+        assertNotNull(first)
+        assertNotNull(negative)
+        assertEquals(last, clamped)
+        assertEquals(first, negative)
     }
 }

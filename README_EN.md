@@ -16,6 +16,10 @@ GitHub Actions keeps test builds for 3 days. IPAs published in Releases remain a
 
 **Movie and TV show requests through Seerr or SeerrCatalog, with a compatible Scrob server.** The "Request" button uses the destination enabled on your server. [Scrob Arvio](https://github.com/Aerya/scrob-arvio) provides both connectors; their availability in this fork does not mean they are already included in official Scrob.
 
+## Since Scrobr 1.13.9
+
+Queued watch actions stay with their account. Switching accounts clears iOS reminders and the widget calendar while keeping notification preferences. The client also prevents API keys from being forwarded on redirects.
+
 ## Scrobr 1.13.9
 
 - Use the dashboard to reorder or hide home sections. Choose grid or list views separately for movies, shows and Next Up.

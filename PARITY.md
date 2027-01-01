@@ -6,6 +6,8 @@ server on first launch. Development baseline **Scrob 2.40.0**. The
 [2.43.2 impact review](docs/audits/2026-12-21-scrob-2.43.2.md) covers Scrobr 1.13.7
 by source inspection.
 
+On iOS, account changes also clear local release reminders and the shared calendar widget snapshot. Notification preferences are retained.
+
 ## Native screens
 
 | Web area | Android |
@@ -42,14 +44,14 @@ by source inspection.
 | Explore and Home | Dropped-title filters, section order and visibility, Next Up actions and grid/list preferences | Requires account settings from Scrob 2.41+ |
 | Movie and episode plays | One-click watched preference, play dates, rewatches and custom timestamps | Servers without this preference retain direct watch toggles |
 | Spoilers | Configure unwatched episode titles, summaries, stills, ratings, runtime and comments in Settings. Reveal on the episode page. | The controls appear when the account exposes spoiler preferences. Android system notifications remain separate. |
-| Connections | Device approvals and optional skipping of unmatched titles on Plex, Jellyfin and Emby | Link new connections |
+| Connections | Device approvals, Silo connections on Scrob 2.45+ (library selection, skipping unmatched titles) and optional skipping of unmatched titles on Plex, Jellyfin, Emby and Silo | Link new connections |
 
 ## Deliberate exclusions (per product direction)
 
 - OIDC/SSO and OIDC identities.
 - In-app video playback.
-- Provider/account linking: opens the web UI; the app manages existing
-  connections only.
+- Provider/account linking (including Silo): opens the web UI; the app manages
+  existing connections only.
 - External rating sources (IMDb, Rotten Tomatoes, Metacritic, Letterboxd,
   Trakt): the app shows TMDB and your own ratings only.
 - TVDB-only titles without a TMDB id open the matching web detail page.
@@ -60,8 +62,10 @@ by source inspection.
 
 `/media/image/...` requires a JWT (Authorization header, `?token=`, or the
 `token` cookie) even though posters contain no private data. An API key is not
-accepted. The app sends `Authorization` on all own-proxy image requests; Dart
-strips it on cross-origin redirects to TMDB/TVDB, so it cannot leak. Poster
+accepted. The app sends `Authorization` on all own-proxy image requests, but
+media-image URLs only carry the public proxy gate key as `X-Api-Key`, never
+the real API key. Dart strips `Authorization` on cross-origin redirects to
+TMDB/TVDB, so the session cannot leak (the gate key is not a secret). Poster
 widgets also fall back to the public TMDB/TVDB URL if the proxy fails.
 
 ## Data

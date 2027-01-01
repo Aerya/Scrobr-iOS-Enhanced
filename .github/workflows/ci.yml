@@ -18,6 +18,9 @@ jobs:
       - name: Test release version selection
         run: bash .github/scripts/release-version-test.sh
 
+      - name: Test release notes tag validation
+        run: bash .github/scripts/release-notes-tag-test.sh
+
       - name: Set up Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
@@ -89,3 +92,37 @@ jobs:
           name: ci-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: warn
+
+      - name: Run Android JVM unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          # gradlew is listed in android/.gitignore, so Flutter generates it
+          # (with the wrapper jar) in this job before the APK build. Running
+          # through the wrapper or the pinned distribution guarantees the
+          # Gradle version from gradle-wrapper.properties, never a system one.
+          properties=android/gradle/wrapper/gradle-wrapper.properties
+          url=$(sed -n 's|^distributionUrl=\(.*\)$|\1|p' "$properties" | tr -d '\r' | sed 's|\\:|:|g')
+          [[ $url == https://services.gradle.org/distributions/gradle-*.zip ]] \
+            || { echo "::error::Unexpected distributionUrl in $properties"; exit 1; }
+          dist=$(basename "$url" .zip)
+          gv=$(echo "$dist" | sed -e 's/^gradle-//' -e 's/-[a-z]*$//')
+          if [ -f android/gradlew ]; then
+            echo "Using android/gradlew (Gradle $gv)"
+            (cd android && ./gradlew --no-daemon --version | grep -m1 '^Gradle ')
+            (cd android && ./gradlew --no-daemon :app:testDebugUnitTest --console=plain)
+          else
+            home=${GRADLE_USER_HOME:-$HOME/.gradle}
+            bin=$(find "$home/wrapper/dists/$dist" -type f -path "*/$dist/bin/gradle" 2>/dev/null | head -n1 || true)
+            if [ -z "$bin" ]; then
+              echo "::error::android/gradlew and $dist are both missing; refusing to use system Gradle"
+              exit 1
+            fi
+            echo "Using pinned Gradle distribution $bin"
+            [ -s android/local.properties ] || {
+              echo "::error::android/local.properties is missing; the APK build did not generate it"
+              exit 1
+            }
+            GRADLE_USER_HOME=$home "$bin" -p android --no-daemon --version | grep -m1 '^Gradle '
+            GRADLE_USER_HOME=$home "$bin" -p android --no-daemon :app:testDebugUnitTest --console=plain
+          fi

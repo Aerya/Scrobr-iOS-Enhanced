@@ -121,12 +121,7 @@ final class ScrobrNative: NSObject, UIDocumentPickerDelegate, URLSessionTaskDele
             case "remove":
                 let status = SecItemDelete(query as CFDictionary)
                 if name == "active_token" || name == "active_api_key" {
-                    credentialsGeneration += 1
-                    center.removeAllPendingNotificationRequests()
-                    prefs.removeObject(forKey: "scrobr.ios.entries")
-                    prefs.removeObject(forKey: "scrobr.ios.lastSchedule")
-                    WidgetStore.write([])
-                    WidgetCenter.shared.reloadAllTimelines()
+                    clearCalendarEntries()
                 }
                 guard status == errSecSuccess || status == errSecItemNotFound else { throw error("Keychain error (\(status))") }
             case "set":
@@ -285,10 +280,23 @@ final class ScrobrNative: NSObject, UIDocumentPickerDelegate, URLSessionTaskDele
         prefs.set(error.localizedDescription, forKey: "scrobr.ios.notificationError")
         log("Calendar refresh failed: \(error.localizedDescription)")
     }
-    private func notificationCall(_ method: String, _ args: [String: Any], _ result: @escaping FlutterResult) {
-        Task {
+    private func clearCalendarEntries() {
+        credentialsGeneration += 1
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+        for field in ["entries", "lastSchedule", "lastSync", "notificationError", "tvmaze"] {
+            prefs.removeObject(forKey: "scrobr.ios." + field)
+        }
+        publishWidget()
+    }
+
+    func notificationCall(_ method: String, _ args: [String: Any], _ result: @escaping FlutterResult) {
+        Task { @MainActor in
             do {
                 switch method {
+                case "clearEntries":
+                    clearCalendarEntries()
+                    finish(result, nil)
                 case "setLanguage":
                     let language = args["language"] as? String ?? "system"
                     if ["system", "en", "fr"].contains(language) {
@@ -415,11 +423,12 @@ final class ScrobrNative: NSObject, UIDocumentPickerDelegate, URLSessionTaskDele
             }
         }
     }
-    private func replaceRequests() async throws -> Int {
+    @MainActor private func replaceRequests() async throws -> Int {
         let pending = await center.pendingNotificationRequests()
         center.removePendingNotificationRequests(withIdentifiers: pending.filter { !$0.identifier.hasPrefix("test:") }.map(\.identifier))
         guard notificationsEnabled, await authorized() else { return 0 }
         let now = Date()
+        let generation = credentialsGeneration
         let previous = prefs.dictionary(forKey: "scrobr.ios.lastSchedule") ?? [:]
         let planned = entries().compactMap { entry -> (String, Date, [String: Any])? in
             guard let id = entry["key"] as? String, var at = effectiveDate(entry) else { return nil }
@@ -455,7 +464,7 @@ final class ScrobrNative: NSObject, UIDocumentPickerDelegate, URLSessionTaskDele
                 trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)))
             schedule[id] = ["release": entry["release_date"] as? String ?? "", "at": at.timeIntervalSince1970]
             count += 1
-            if !notificationsEnabled {
+            if generation != credentialsGeneration || !notificationsEnabled {
                 center.removeAllPendingNotificationRequests()
                 return 0
             }
@@ -476,7 +485,7 @@ final class ScrobrNative: NSObject, UIDocumentPickerDelegate, URLSessionTaskDele
                     "source": request.content.userInfo["source"] as? String ?? "test"]
         }.sorted { ($0["at"] as? Double ?? 0) < ($1["at"] as? Double ?? 0) }
     }
-    private func refreshCalendar() async throws {
+    @MainActor private func refreshCalendar() async throws {
         guard (try? readSecret("active_token")) != nil || (try? readSecret("active_api_key")) != nil else { return }
         let generation = credentialsGeneration
         var data = try await request("/calendar?days=14")
@@ -518,12 +527,14 @@ final class ScrobrNative: NSObject, UIDocumentPickerDelegate, URLSessionTaskDele
         mergeEntries(parsed, replace: !partial, origin: "server")
         await enrichEpisodeTimes()
         _ = try await reschedule()
+        guard generation == credentialsGeneration else { return }
         prefs.set(Date().timeIntervalSince1970 * 1000, forKey: "scrobr.ios.lastSync")
         prefs.removeObject(forKey: "scrobr.ios.notificationError")
         scheduleRefresh()
     }
-    private func enrichEpisodeTimes() async {
+    @MainActor private func enrichEpisodeTimes() async {
         guard bool("scrobr_notification_exact", true) else { return }
+        let generation = credentialsGeneration
         var all = entries()
         let horizon = Date(timeIntervalSinceNow: 7 * 86400)
         var cache = prefs.dictionary(forKey: "scrobr.ios.tvmaze") as? [String: [String: Any]] ?? [:]
@@ -577,6 +588,7 @@ final class ScrobrNative: NSObject, UIDocumentPickerDelegate, URLSessionTaskDele
                 }
             } catch { log("TVmaze lookup unavailable; keeping release-date fallback") }
         }
+        guard generation == credentialsGeneration else { return }
         // Keep the cache bounded and preserve the source of each existing entry.
         cache = cache.filter { Date().timeIntervalSince1970 - ($0.value["at"] as? Double ?? 0) < 7 * 86400 }
         prefs.set(cache, forKey: "scrobr.ios.tvmaze")

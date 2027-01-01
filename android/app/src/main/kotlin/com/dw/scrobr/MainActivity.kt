@@ -128,6 +128,10 @@ class MainActivity : FlutterActivity() {
                     }
                     "reschedule" ->
                         result.success(CalendarNotificationScheduler.rescheduleAll(this))
+                    "clearEntries" -> {
+                        CalendarNotificationScheduler.clearEntries(this)
+                        result.success(null)
+                    }
                     "logs" -> result.success(NotificationLog.read(this))
                     "clearLogs" -> {
                         NotificationLog.clear(this)

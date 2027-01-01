@@ -16,6 +16,10 @@ GitHub Actions conserve les builds de test pendant 3 jours. Les IPA publiés dan
 
 **Demandes de films et de séries via Seerr ou SeerrCatalog, avec un serveur Scrob compatible.** Le bouton "Demander" utilise la destination activée sur votre serveur. [Scrob Arvio](https://github.com/Aerya/scrob-arvio) propose les deux connecteurs ; leur présence dans ce fork ne signifie pas qu'ils sont déjà disponibles dans Scrob officiel.
 
+## Depuis Scrobr 1.13.9
+
+Les actions de visionnage en attente restent liées à leur compte. Lors d'un changement de compte, iOS efface les rappels et vide le calendrier du widget en conservant les réglages. Le client bloque aussi la transmission de la clé API lors des redirections.
+
 ## Scrobr 1.13.9
 
 - Le tableau de bord permet de réorganiser ou de masquer les sections de l'accueil. Les affichages en grille ou en liste se règlent séparément pour les films, les séries et les prochains épisodes.

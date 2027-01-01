@@ -10,7 +10,6 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/allo_typography.dart';
-import '../core/api.dart';
 import '../core/app_state.dart';
 import '../core/app_time.dart';
 import '../core/calendar_notification_plan.dart';
@@ -389,10 +388,15 @@ class _SettingsScreenState extends State<SettingsScreen>
           ScaffoldMessenger.of(context)
               .showSnackBar(SnackBar(content: Text(tr("Password changed"))));
         }
-      } on ApiException catch (e) {
+      } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(e.message)));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                tr("Could not change password: {0}", [friendlyError(e)]),
+              ),
+            ),
+          );
         }
       }
     }
@@ -454,10 +458,15 @@ class _SettingsScreenState extends State<SettingsScreen>
             ),
           );
         }
-      } on ApiException catch (e) {
+      } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(e.message)));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                tr("Could not change email: {0}", [friendlyError(e)]),
+              ),
+            ),
+          );
         }
       }
     }

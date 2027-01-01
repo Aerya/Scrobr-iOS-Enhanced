@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/admin_tools.dart';
+import '../core/actions.dart';
 import '../core/allo_typography.dart';
 import '../core/app_state.dart';
 import '../core/format.dart';
@@ -449,6 +450,38 @@ class _AdminScreenState extends State<AdminScreen>
     }
   }
 
+  Future<void> _toggleAdmin(Map<String, dynamic> user) async {
+    final id = user.i('id');
+    if (id == null) return;
+    final name = user.s('username') ?? '';
+    final promote = !user.b('is_admin');
+    final ok = await confirmAction(
+      context,
+      title: tr(promote ? "Make admin?" : "Remove admin?"),
+      message: promote
+          ? tr(
+              "Give {0} administrator access to this Scrob server? "
+              "They will be able to manage users and server settings.",
+              [name],
+            )
+          : tr("{0} will lose administrator access to this Scrob server.", [
+              name,
+            ]),
+      confirmLabel: promote ? "Make admin" : "Remove admin",
+    );
+    if (!ok || !mounted) return;
+    try {
+      await ScrobScope.of(context).patch('/admin/users/$id/toggle-admin');
+      _reload();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr("Action failed: {0}", [friendlyError(e)]))),
+        );
+      }
+    }
+  }
+
   Widget _usersTab() {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _users,
@@ -495,7 +528,8 @@ class _AdminScreenState extends State<AdminScreen>
                   final app = ScrobScope.of(context);
                   try {
                     if (value == 'admin') {
-                      await app.patch('/admin/users/$id/toggle-admin');
+                      await _toggleAdmin(user);
+                      return;
                     } else if (value == 'reset') {
                       await _resetPassword(user);
                       return;

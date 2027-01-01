@@ -9,8 +9,19 @@ import 'format.dart';
 import 'package:flutter/foundation.dart';
 
 Future<void>? _fetchInFlight;
+int _sessionGeneration = 0;
 String? _lastSignature;
 DateTime? _lastSyncAt;
+
+/// Forgets the last sync so the next account's calendar is pushed straight
+/// away instead of being skipped as unchanged. Called when the session ends,
+/// an account is added or switched, or the sign-in expires.
+void resetCalendarNotificationSync() {
+  _sessionGeneration++;
+  _lastSignature = null;
+  _lastSyncAt = null;
+  _fetchInFlight = null;
+}
 
 /// Pulls the complete merged calendar (server rows plus followed titles the
 /// server omits) and hands a 14-day plan to the native scheduler.
@@ -34,6 +45,7 @@ Future<void> syncCalendarNotificationsForApp(
     return;
   }
 
+  final generation = _sessionGeneration;
   List<Map<String, dynamic>> calendarEntries;
   if (entries != null) {
     calendarEntries = entries;
@@ -47,6 +59,7 @@ Future<void> syncCalendarNotificationsForApp(
     _fetchInFlight = future;
     try {
       final fetched = await future;
+      if (generation != _sessionGeneration) return;
       calendarEntries = fetched.entries;
       // If followed-show details failed, keep previously stored app rows
       // instead of treating the incomplete list as authoritative.
@@ -59,7 +72,7 @@ Future<void> syncCalendarNotificationsForApp(
       );
       return;
     } finally {
-      _fetchInFlight = null;
+      if (identical(_fetchInFlight, future)) _fetchInFlight = null;
     }
   }
 
@@ -94,6 +107,7 @@ Future<void> syncCalendarNotificationsForApp(
       planned.map((entry) => entry.toPayload()).toList(),
       replace: replace,
     );
+    if (generation != _sessionGeneration) return;
     _lastSignature = signature;
     _lastSyncAt = DateTime.now();
     CalendarNotificationDebugLog.add(

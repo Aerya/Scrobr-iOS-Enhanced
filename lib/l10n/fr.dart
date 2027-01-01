@@ -145,6 +145,7 @@ const frenchMessages = <String, String>{
   "Choose file": "Choisir un fichier",
   "Choose libraries": "Choisir les bibliothèques",
   "Choose the interface language. Media titles and descriptions keep their server language.": "Choisissez la langue de l’interface. Les titres et descriptions conservent la langue du serveur.",
+  "No libraries selected: all libraries are synced": "Aucune bibliothèque sélectionnée : toutes les bibliothèques sont synchronisées",
   "Clear": "Effacer",
   "Clear all": "Tout effacer",
   "Clear image cache": "Vider le cache des images",
@@ -189,6 +190,9 @@ const frenchMessages = <String, String>{
   "Could not add to list: {0}": "Impossible d’ajouter à la liste : {0}",
   "Could not back up database: {0}":
       "Impossible de sauvegarder la base de données : {0}",
+  "Could not change password: {0}":
+      "Impossible de changer le mot de passe : {0}",
+  "Could not change email: {0}": "Impossible de changer l’e-mail : {0}",
   "Could not change episode order: {0}":
       "Impossible de modifier l’ordre des épisodes : {0}",
   "Could not check device code: {0}":
@@ -267,6 +271,8 @@ const frenchMessages = <String, String>{
   "Could not start push: {0}": "Impossible de lancer l’envoi : {0}",
   "Could not start session: {0}": "Impossible de démarrer la session : {0}",
   "Could not start sync: {0}": "Impossible de lancer la synchronisation : {0}",
+  "Could not switch account: no saved sign-in":
+      "Impossible de changer de compte : aucune connexion enregistrée",
   "Could not switch account: {0}": "Impossible de changer de compte : {0}",
   "Could not unwatch: {0}": "Impossible de marquer comme non vu : {0}",
   "Could not update Following: {0}":
@@ -320,9 +326,12 @@ const frenchMessages = <String, String>{
       "Supprimer \"{0}\" ? Cette action est irréversible.",
   "Delete comment?": "Supprimer le commentaire ?",
   "Delete connection?": "Supprimer la connexion ?",
+  "Remove the {0} connection \"{1}\"? Your watch history stays.": "Supprimer la connexion {0} « {1} » ? Votre historique de visionnage est conservé.",
   "Delete entry": "Supprimer l’entrée",
   "Delete list": "Supprimer la liste",
   "Delete list?": "Supprimer la liste ?",
+  "Delete {0} lists?": "Supprimer {0} listes ?",
+  "This cannot be undone.": "Cette action est irréversible.",
   "Delete user?": "Supprimer l’utilisateur ?",
   "Deleted {0} entries": "{0} entrées supprimées",
   "Deleted {0} lists": "{0} listes supprimées",
@@ -487,6 +496,7 @@ const frenchMessages = <String, String>{
   "Japanese": "Japonais",
   "Keep typing": "Continuez à saisir",
   "Key is valid": "Clé valide",
+  "Key {0}": "Clé {0}",
   "Key test completed": "Test de la clé terminé",
   "Key test failed: {0}": "Échec du test de la clé : {0}",
   "Kids": "Jeunesse",
@@ -503,6 +513,7 @@ const frenchMessages = <String, String>{
   "Libraries": "Bibliothèques",
   "Library": "Bibliothèque",
   "Link Jellyfin, Emby, Plex, Nuvio, Stremio or Arvio on the Scrob web UI.": "Associez Jellyfin, Emby, Plex, Nuvio, Stremio ou Arvio depuis l’interface web de Scrob.",
+  "Link Jellyfin, Emby, Plex, Nuvio, Stremio, Arvio or Silo on the Scrob web UI.": "Associez Jellyfin, Emby, Plex, Nuvio, Stremio, Arvio ou Silo depuis l’interface web de Scrob.",
   "List": "Liste",
   "List ID or URL": "Identifiant ou URL de la liste",
   "List deleted": "Liste supprimée",
@@ -521,6 +532,8 @@ const frenchMessages = <String, String>{
   "MDBList list": "Liste MDBList",
   "Maintenance": "Maintenance",
   "Make admin": "Nommer administrateur",
+  "Make admin?": "Nommer administrateur ?",
+  "Give {0} administrator access to this Scrob server? They will be able to manage users and server settings.": "Donner à {0} un accès administrateur à ce serveur Scrob ? Il pourra gérer les utilisateurs et les paramètres du serveur.",
   "Manage on web": "Gérer sur le web",
   "Managed by iOS": "Géré par iOS",
   "Mark all": "Tout marquer",
@@ -735,6 +748,9 @@ const frenchMessages = <String, String>{
   "Release year": "Année de sortie",
   "Remove": "Retirer",
   "Remove admin": "Retirer le rôle administrateur",
+  "Remove admin?": "Retirer le rôle administrateur ?",
+  "{0} will lose administrator access to this Scrob server.":
+      "{0} perdra l’accès administrateur à ce serveur Scrob.",
   "Remove avatar": "Supprimer l’avatar",
   "Remove avatar?": "Supprimer l’avatar ?",
   "Remove from list?": "Retirer de la liste ?",
@@ -806,6 +822,7 @@ const frenchMessages = <String, String>{
   "Search Next Up": "Rechercher dans À suivre",
   "Search TMDB for movies, shows and people, or find other Scrob users.": "Recherchez des films, séries et personnalités sur TMDB, ou d’autres utilisateurs Scrob.",
   "Search by voice": "Rechercher à la voix",
+  "Voice search is unavailable. Check microphone access or keep typing.": "La recherche vocale n’est pas disponible. Vérifiez l’accès au microphone ou continuez à saisir.",
   "Search history": "Rechercher dans l’historique",
   "Search movies, shows, people": "Rechercher des films, séries, personnalités",
   "Search people": "Rechercher des personnalités",
