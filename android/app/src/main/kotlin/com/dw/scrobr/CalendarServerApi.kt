@@ -17,6 +17,7 @@ object CalendarServerApi {
         val base: String,
         val token: String?,
         val apiKey: String?,
+        val server: String,
     )
 
     private fun config(context: Context): Config {
@@ -40,8 +41,51 @@ object CalendarServerApi {
         } else {
             "$server/api/proxy"
         }
-        return Config(base = base, token = token, apiKey = apiKey)
+        return Config(base = base, token = token, apiKey = apiKey, server = server)
     }
+
+    /**
+     * The account key of the credentials the next request would use, in the
+     * same form as Dart's currentAccountKey ("server|user id", or
+     * "server|key-<digest>" without a user id). Null when the server or the
+     * credentials are missing, so a job that carries an account never falls
+     * back to another account's credentials.
+     */
+    fun accountKey(context: Context): String? {
+        val config = try {
+            config(context)
+        } catch (_: IOException) {
+            return null
+        }
+        val prefs = CalendarNotificationStore.prefs(context)
+        val me = prefs.getString(
+            CalendarNotificationStore.CACHED_ME_KEY + config.server,
+            null,
+        )
+        val userId = if (me.isNullOrBlank()) {
+            null
+        } else {
+            runCatching { JSONObject(me).optLong("id").takeIf { it > 0L } }.getOrNull()
+        }
+        // The same inputs Dart's accountIdentity() uses, with the stored
+        // server address verbatim (Dart stores it normalised): a user id
+        // only for a token session, an API key always by its digest.
+        return WatchMarkPlan.accountKey(
+            storedServer = config.server,
+            userId = userId,
+            token = config.token,
+            apiKey = config.apiKey,
+        )
+    }
+
+    /** Status code of a failed [request]; null means a network-level failure. */
+    fun httpStatus(error: Throwable): Int? =
+        (error as? HttpStatusException)?.status
+
+    class HttpStatusException(
+        val status: Int,
+        message: String,
+    ) : IOException(message)
 
     /**
      * Reads the calendar. The server caches a computed payload for 24h, so a
@@ -137,7 +181,10 @@ object CalendarServerApi {
             )
             if (code !in 200..299) {
                 val detail = text.replace('\n', ' ').take(160)
-                throw IOException("HTTP $code${if (detail.isBlank()) "" else ": $detail"}")
+                throw HttpStatusException(
+                    code,
+                    "HTTP $code${if (detail.isBlank()) "" else ": $detail"}",
+                )
             }
             return text
         } finally {
