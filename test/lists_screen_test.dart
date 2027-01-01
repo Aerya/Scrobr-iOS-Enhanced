@@ -36,7 +36,9 @@ Future<_ListsState> _open(WidgetTester tester) async {
   final state = _ListsState()..server = 'https://scrob.example';
   addTearDown(state.dispose);
   await tester.pumpWidget(
-    MaterialApp(home: ScrobScope(notifier: state, child: const ListsScreen())),
+    MaterialApp(
+      home: ScrobScope(notifier: state, child: const ListsScreen()),
+    ),
   );
   await tester.pumpAndSettle();
   return state;
@@ -59,9 +61,8 @@ void main() {
   ) async {
     await _open(tester);
     await _startSelecting(tester);
-    TextButton deleteButton() => tester.widget<TextButton>(
-      find.widgetWithText(TextButton, 'Delete'),
-    );
+    TextButton deleteButton() =>
+        tester.widget<TextButton>(find.widgetWithText(TextButton, 'Delete'));
     expect(deleteButton().onPressed, isNull);
     await _selectList(tester, 'Watch later');
     expect(deleteButton().onPressed, isNotNull);
@@ -104,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(state.deleted, ['/lists/1', '/lists/2']);
     expect(find.text('Deleted 2 lists'), findsOneWidget);
-    expect(find.text('Select lists'), findsOneWidget);
+    expect(find.byTooltip('Select lists'), findsOneWidget);
   });
 
   testWidgets('single-list delete reports it without an undo action', (
@@ -121,5 +122,6 @@ void main() {
     expect(state.deleted, ['/lists/1']);
     expect(find.text('List deleted'), findsOneWidget);
     expect(find.text('Undo'), findsNothing);
+    expect(find.byType(SnackBarAction), findsNothing);
   });
 }

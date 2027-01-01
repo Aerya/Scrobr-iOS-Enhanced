@@ -441,24 +441,13 @@ class _ListsScreenState extends State<ListsScreen> {
                                 ),
                               );
                               if (ok != true) return;
-                              final deleted = lists[index];
                               try {
-                                final app = ScrobScope.of(context);
-                                await app.delete('/lists/$id');
+                                await ScrobScope.of(context)
+                                    .delete('/lists/$id');
                                 _reload();
-                                showUndoSnack(
-                                  context,
-                                  tr("List deleted"),
-                                  () async {
-                                    await app.post('/lists', {
-                                      'name': deleted.s('name'),
-                                      'description': deleted.s('description'),
-                                      'privacy_level':
-                                          deleted.s('privacy_level') ??
-                                          'private',
-                                    });
-                                    _reload();
-                                  },
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text(tr("List deleted"))),
                                 );
                               } catch (e) {
                                 if (context.mounted) {
