@@ -95,6 +95,10 @@ Future<bool> toggleWatched(
   final type = media.s('type') ?? 'movie';
   final watched = target ?? !media.b('watched');
   final watchBody = watchBodyFor({...media, 'type': type});
+  // Plays removed by an unwatch, read before deleting so Undo can restore
+  // each one at its own date. Null when the history could not be read: then
+  // Undo is not offered at all rather than restoring the wrong plays.
+  List<Map<String, dynamic>>? removedPlays;
   try {
     if (watched) {
       final body = watchBody;
@@ -113,6 +117,7 @@ Future<bool> toggleWatched(
       final id = media.i('id');
       final tmdb = media.i('tmdb_id');
       if (id == null && tmdb == null) return false;
+      removedPlays = await _playsForUnwatch(app, media, type);
       await app.delete('/history/item', {
         if (id != null) 'id': id,
         if (id == null && tmdb != null) 'tmdb_id': tmdb,
@@ -125,9 +130,18 @@ Future<bool> toggleWatched(
       app.bumpHistory();
     }
     HapticFeedback.selectionClick();
-    if (!watched && watchBody != null) {
+    final restoreBodies =
+        watchBody == null || removedPlays == null || removedPlays.isEmpty
+        ? null
+        : _restoreBodies(watchBody, removedPlays);
+    if (!watched && restoreBodies != null) {
       showUndoSnack(context, tr("Marked as unwatched"), () async {
-        await app.post('/history', watchBody);
+        // Every removed play comes back, at its own date when it had one.
+        // A play with no known date is sent with an explicit null so the
+        // server keeps it unknown instead of filing it as today.
+        for (final body in restoreBodies) {
+          await app.post('/history', body);
+        }
         app.bumpHistory();
         if (type == 'movie') {
           final tmdb = media.i('tmdb_id');
@@ -620,4 +634,43 @@ Set<int> _intSet(dynamic value) {
     for (final item in value)
       if (asInt(item) != null) asInt(item)!,
   };
+}
+
+/// The plays an unwatch is about to remove, read from against the history
+/// endpoint before deleting. Returns null when the history cannot be read:
+/// the caller then does not offer Undo, so nothing is restored blindly.
+Future<List<Map<String, dynamic>>?> _playsForUnwatch(
+  AppState app,
+  Map<String, dynamic> media,
+  String type,
+) async {
+  final query = {
+    'media_type': type,
+    if (media.i('tmdb_id') != null) 'tmdb_id': media.i('tmdb_id'),
+    if (media.i('tmdb_id') == null && media.i('id') != null)
+      'media_id': media.i('id'),
+    if (media.i('show_tmdb_id') != null)
+      'series_tmdb_id': media.i('show_tmdb_id'),
+  };
+  try {
+    final data = asMap(await app.get('/history/item-events', query));
+    return data.maps('events');
+  } catch (_) {
+    return null;
+  }
+}
+
+/// One POST body per removed play, carrying its original watched_at so Undo
+/// puts the plays back on the days they happened. A play with no date stays
+/// without one: the server reads an explicit null as "unknown date", while
+/// an omitted value would be filed as now. `force` lets plays that lie inside
+/// the server's duplicate window be recorded again instead of 409.
+List<Map<String, dynamic>> _restoreBodies(
+  Map<String, dynamic> watchBody,
+  List<Map<String, dynamic>> plays,
+) {
+  return [
+    for (final play in plays)
+      {...watchBody, 'watched_at': play.s('watched_at'), 'force': true},
+  ];
 }
