@@ -54,21 +54,21 @@ En mode direct, les actions ne transitent ni par SeerrCatalog ni par une passere
 
 ## Seerr et SeerrCatalog via Scrob
 
-Ce mode reste celui par défaut. Pour le retrouver, touchez **Déconnecter SeerrNG** dans les paramètres. Le bouton **Demander** utilise alors le connecteur configuré sur votre serveur Scrob compatible. Les instructions ci-dessous concernent [Scrob Arvio](https://github.com/Aerya/scrob-arvio).
+Ce mode reste celui par défaut. Pour le retrouver, touchez **Déconnecter SeerrNG** dans les paramètres. Le bouton **Demander** utilise alors le connecteur configuré sur votre serveur Scrob compatible. Les instructions ci-dessous concernent [Scrob-Enhanced](https://github.com/Aerya/Scrob-Enhanced).
 
 - **[Seerr](https://github.com/seerr-team/seerr)** : les demandes utilisent le compte Seerr associé et respectent ses permissions, quotas et validations.
 - **[SeerrCatalog](https://github.com/Aerya/Stremio-Seerr-Catalog)** : les films et séries sont ajoutés directement au catalogue personnel associé, sans passer par les validations de Seerr. SeerrCatalog est un connecteur Seerr pour Stremio et [Ether-Remix](https://github.com/Remix-Media/Ether-Remix) ; un ajout au catalogue ne garantit pas la disponibilité immédiate des sources.
 
 ### Configuration pour l'application iOS
 
-1. Dans l'interface web de **Scrob Arvio**, ouvrez **Connexions → Gestionnaires de médias** et choisissez **Seerr** ou **SeerrCatalog**.
+1. Dans l'interface web de **Scrob-Enhanced**, ouvrez **Connexions → Gestionnaires de médias** et choisissez **Seerr** ou **SeerrCatalog**.
 2. Saisissez l'adresse de l'instance et sa clé API. Pour SeerrCatalog, récupérez ces valeurs dans **Paramètres → Connexion à Scrob** de SeerrCatalog.
 3. Cliquez sur **Tester et récupérer**, associez votre compte Scrob au compte de la destination, puis activez le connecteur et enregistrez. Une seule destination peut être active ; désactivez et enregistrez l'autre au préalable si nécessaire.
 4. Dans Scrobr sur iPhone ou iPad, connecté à ce serveur, ouvrez la fiche d'un film ou d'une série et utilisez **Demander**. Le serveur doit autoriser les demandes pour ce compte.
 
 Les clés API restent sur le serveur : aucune clé Seerr ou SeerrCatalog n'est à saisir dans l'application. La destination se choisit côté serveur, pas pour chaque demande dans l'application. Le connecteur direct SeerrCatalog ajoute les séries entières et nécessite un identifiant TMDB. La configuration du catalogue dans Stremio ou Ether-Remix reste une étape séparée.
 
-Consultez le [guide des connecteurs de Scrob Arvio](https://github.com/Aerya/scrob-arvio#readme) et la [documentation SeerrCatalog](https://github.com/Aerya/Stremio-Seerr-Catalog#readme).
+Consultez le [guide des connecteurs de Scrob-Enhanced](https://github.com/Aerya/Scrob-Enhanced#readme) et la [documentation SeerrCatalog](https://github.com/Aerya/Stremio-Seerr-Catalog#readme).
 
 Pour la présentation du projet, ses fonctionnalités et sa documentation, consultez le **[README original](https://github.com/driftywinds/scrobr/blob/main/README.md)**.
 

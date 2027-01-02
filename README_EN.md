@@ -54,21 +54,21 @@ Direct mode requires no SeerrCatalog or bridge. Errors never forward actions to 
 
 ## Seerr and SeerrCatalog via Scrob
 
-This is the default mode. Use **Disconnect SeerrNG** to return to the request provider configured by your Scrob server. The following steps apply to [Scrob Arvio](https://github.com/Aerya/scrob-arvio).
+This is the default mode. Use **Disconnect SeerrNG** to return to the request provider configured by your Scrob server. The following steps apply to [Scrob-Enhanced](https://github.com/Aerya/Scrob-Enhanced).
 
 - **[Seerr](https://github.com/seerr-team/seerr)**: requests use the linked Seerr account and follow its permissions, quotas and approval rules.
 - **[SeerrCatalog](https://github.com/Aerya/Stremio-Seerr-Catalog)**: movies and TV shows are added directly to the linked personal catalog, without Seerr approval. SeerrCatalog is a Seerr connector for Stremio and [Ether-Remix](https://github.com/Remix-Media/Ether-Remix); adding an item does not guarantee immediate source availability.
 
 ### Setup for the iOS app
 
-1. In the **Scrob Arvio web interface**, open **Connections → Media Managers** and choose **Seerr** or **SeerrCatalog**.
+1. In the **Scrob-Enhanced web interface**, open **Connections → Media Managers** and choose **Seerr** or **SeerrCatalog**.
 2. Enter the instance URL and its API key. For SeerrCatalog, find these values in SeerrCatalog's **Settings → Connect to Scrob** section.
 3. Click **Test and retrieve**, link your Scrob account to the destination account, then enable and save the connector. Only one destination can be active; disable and save the other one first if necessary.
 4. In Scrobr on iPhone or iPad, connected to that server, open a movie or TV show and tap **Request**. The server must allow requests for that account.
 
 API keys stay on the server: no Seerr or SeerrCatalog key needs to be entered in the app. The destination is selected on the server, not separately for each request in the app. The direct SeerrCatalog connector adds entire TV shows and requires a TMDB ID. Setting up the catalog in Stremio or Ether-Remix is a separate step.
 
-See the [Scrob Arvio connector guide](https://github.com/Aerya/scrob-arvio#readme) and [SeerrCatalog documentation](https://github.com/Aerya/Stremio-Seerr-Catalog/blob/main/README.en.md).
+See the [Scrob-Enhanced connector guide](https://github.com/Aerya/Scrob-Enhanced#readme) and [SeerrCatalog documentation](https://github.com/Aerya/Stremio-Seerr-Catalog/blob/main/README.en.md).
 
 For an introduction to the project, its features and documentation, see the **[original README](https://github.com/driftywinds/scrobr/blob/main/README.md)**.
 
